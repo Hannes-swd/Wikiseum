@@ -33,7 +33,19 @@ void main() {
     vec3 botC = texture2D(uTex, vec2(uv.x, 0.03), 7.0).rgb;
     vec3 topSky = mix(topC, topC * vec3(0.85, 0.92, 1.05), clamp((uv.y - 1.0) * 1.5, 0.0, 1.0));
     col = mix(photo, topSky, smoothstep(0.93, 1.02, uv.y));
-    col = mix(col, botC, smoothstep(0.07, -0.02, uv.y));
+    // Blick nach unten: Gelände vor dem Gebäude (Boden 2 m unter dem Saal). Der Boden zeigt
+    // den unteren Rand des Fotos perspektivisch, damit Wiese oder Schnee bis ans Haus reichen.
+    float yW = uY + vPos.y;
+    if (dir.y < 0.0) {
+      float t = (yW + 2.0) / -dir.y;
+      float dz = -dir.z * t;
+      if (dz < D) {
+        float gx = vPos.x + dir.x * t;
+        float v0 = (-2.0 - 9.0) / H + 0.5;
+        vec2 guv = vec2((gx * D / max(dz, 6.0) + uOff) / W + 0.5, max(v0 * dz / D, 0.01));
+        col = texture2D(uTex, guv).rgb;
+      }
+    }
   }
   // ganz leichte Spiegelung der Scheibe
   col = mix(col, vec3(1.0), 0.04 + 0.06 * pow(1.0 - abs(dir.z), 3.0));
@@ -293,7 +305,7 @@ export function createFurnisher({ group, colliders, interactives, disposables, r
   const steelMat = mat(new THREE.MeshStandardMaterial({ color: 0x1d1f21, roughness: 0.38, metalness: 0.7 }));
   function windowAt(slot, wallMat, glowTex, seed, H) {
     askPhoto(seed >>> 8);
-    const w = Math.min(slot.width, 2.6), bottom = 0.75, top = Math.min(H - 0.8, 4.6), h = top - bottom, cy = bottom + h / 2;
+    const w = Math.min(slot.width, 2.6), bottom = 0.95, top = Math.min(H - 0.8, 4.6), h = top - bottom, cy = bottom + h / 2;
     const g = new THREE.Group();
     g.position.set(slot.x + slot.nx * 0.01, cy, slot.z + slot.nz * 0.01);
     g.rotation.y = Math.atan2(slot.nx, slot.nz);
