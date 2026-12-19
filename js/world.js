@@ -436,7 +436,10 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     // Fenster auf freien Außenwänden
     if (!theme && room.kind !== 'corridor') {
       const used = new Set(pairs.map((p) => p[1]));
-      const free = slots.filter((x) => !used.has(x) && x.outside).sort((p, q) => (q.mid ? 1 : 0) - (p.mid ? 1 : 0));
+      const ts = room.titleSlot;
+      // keine Fenster an der Wand mit dem Raumtitel, sonst läuft die Schrift übers Glas
+      const onTitleWall = (x) => ts && x.nx === ts.nx && x.nz === ts.nz && Math.abs((x.x - ts.x) * ts.nx + (x.z - ts.z) * ts.nz) < 0.1 && Math.hypot(x.x - ts.x, x.z - ts.z) < 7.5;
+      const free = slots.filter((x) => !used.has(x) && x.outside && !onTitleWall(x)).sort((p, q) => (q.mid ? 1 : 0) - (p.mid ? 1 : 0));
       const wins = free.slice(0, 2);
       for (const sl of wins) furnish.windowAt(sl, room.wallMat, glowTex, hashString(article.title + room.id + sl.x + ',' + sl.z), room.h);
       // Französische Wandpaneele auf den übrigen freien Wandflächen (Lesesäle, hohe Säle, Halle)

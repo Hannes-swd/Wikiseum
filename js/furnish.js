@@ -22,9 +22,19 @@ void main() {
   vec2 p = vPos.xy + dir.xy * (D / max(-dir.z, 0.05));
   float W = 105.0, H = W / uAsp;
   vec2 uv = vec2((p.x + uOff) / W + 0.5, (p.y + uY - 9.0) / H + 0.5);
-  uv = clamp(uv, vec2(0.002), vec2(0.998));
   vec3 sky = mix(vec3(0.82, 0.86, 0.9), vec3(0.55, 0.68, 0.85), clamp(dir.y * 2.0 + 0.3, 0.0, 1.0));
-  vec3 col = uHas > 0.5 ? texture2D(uTex, uv).rgb : sky;
+  vec3 col = sky;
+  if (uHas > 0.5) {
+    // Ränder des Fotos nicht verzerren: oben in den (unscharfen) Himmel des Fotos übergehen,
+    // unten in den unscharfen Vordergrund, seitlich gespiegelt weiterführen
+    vec2 cuv = vec2(uv.x, clamp(uv.y, 0.01, 0.99));
+    vec3 photo = texture2D(uTex, cuv).rgb;
+    vec3 topC = texture2D(uTex, vec2(uv.x, 0.97), 7.0).rgb;
+    vec3 botC = texture2D(uTex, vec2(uv.x, 0.03), 7.0).rgb;
+    vec3 topSky = mix(topC, topC * vec3(0.85, 0.92, 1.05), clamp((uv.y - 1.0) * 1.5, 0.0, 1.0));
+    col = mix(photo, topSky, smoothstep(0.93, 1.02, uv.y));
+    col = mix(col, botC, smoothstep(0.07, -0.02, uv.y));
+  }
   // ganz leichte Spiegelung der Scheibe
   col = mix(col, vec3(1.0), 0.04 + 0.06 * pow(1.0 - abs(dir.z), 3.0));
   gl_FragColor = vec4(col * 1.04, 1.0);
@@ -274,7 +284,7 @@ export function createFurnisher({ group, colliders, interactives, disposables, r
       if (!list.length) return;
       const p = list[seed % list.length];
       new THREE.TextureLoader().setCrossOrigin('anonymous').load(p.url, (t) => {
-        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.MirroredRepeatWrapping;
         disposables.push(t);
         photoU.uTex.value = t; photoU.uAsp.value = p.asp; photoU.uHas.value = 1;
       });
