@@ -38,6 +38,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
   let run = null;   // laufender Lauf
   let room = null;  // Raum für den Wettlauf zu zweit
   let timer = 0;
+  let seg = 'solo';
 
   // ---------- Ansichten im Startmenü ----------
   function showView(name) {
@@ -46,8 +47,18 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
     if (name === 'daily') loadDaily();
   }
   document.querySelectorAll('[data-home]').forEach((b) => b.addEventListener('click', () => { leaveRoom(); showView('home'); }));
-  $('mode-race').addEventListener('click', () => { showView('race'); updateDuoNote(); });
-  $('mode-daily').addEventListener('click', () => showView('daily'));
+  // Ein Menüpunkt „Wettlauf“: darin Tages-Speedrun, allein oder mit Freunden
+  function pickMode(p) {
+    document.querySelectorAll('.mode-pick button').forEach((x) => x.classList.toggle('on', x.dataset.pick === p));
+    if (p === 'daily') { showView('daily'); return; }
+    seg = p;
+    showView('race');
+    $('race-solo').classList.toggle('hidden', seg !== 'solo');
+    $('race-duo').classList.toggle('hidden', seg !== 'duo' || !!room);
+    updateDuoNote();
+  }
+  document.querySelectorAll('.mode-pick button').forEach((b) => b.addEventListener('click', () => pickMode(b.dataset.pick)));
+  $('mode-race').addEventListener('click', () => pickMode(room ? 'duo' : 'daily'));
   $('mode-admin').addEventListener('click', () => showView('admin'));
 
   // ---------- Wettlauf: Eingabe ----------
@@ -96,14 +107,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
       showPicked('race-target', pb || { title: b, desc: '', thumb: '' });
     } catch { toast(t('noRandom')); }
   });
-  let seg = 'solo';
-  document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
-    seg = b.dataset.seg;
-    document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x === b));
-    $('race-solo').classList.toggle('hidden', seg !== 'solo');
-    $('race-duo').classList.toggle('hidden', seg !== 'duo' || !!room);
-    updateDuoNote();
-  }));
+
 
   // Start und Ziel auf echte Artikel auflösen (Weiterleitungen, Schreibweise)
   async function resolveRoute(lang) {
@@ -186,7 +190,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
     $('duo-lobby').classList.toggle('hidden', !inRoom);
     $('race-duo').classList.toggle('hidden', inRoom || seg !== 'duo');
     $('race-solo').classList.toggle('hidden', inRoom || seg !== 'solo');
-    document.querySelector('.seg').classList.toggle('hidden', inRoom);
+    document.querySelectorAll('.mode-pick').forEach((el) => el.classList.toggle('hidden', inRoom));
     document.querySelector('.route-fields').classList.toggle('hidden', inRoom);
     if (!inRoom) return;
     $('lobby-code').textContent = room.code;
@@ -195,8 +199,9 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
       .concat([...room.others.values()].map((o) => `<li>${o.admin ? STAR : ''}${esc(o.name)} <small>${o.host ? t('host') : t('present')}</small></li>`));
     $('lobby-players').innerHTML = players.join('');
     const n = room.others.size;
+    $('lobby-count').textContent = t('playersOf', { n: n + 1, max: 20 });
     $('lobby-note').textContent = !room.joined ? t('connecting')
-      : room.host ? (n ? t('lobbyAllHere') : t('lobbyGiveCode', { code: room.code }))
+      : room.host ? (n ? t('lobbyAllHere', { n: n + 1 }) : t('lobbyGiveCode', { code: room.code }))
         : (room.route ? t('lobbyHostStarts') : t('lobbyWaitHost'));
     $('lobby-go').classList.toggle('hidden', !room.host);
     $('lobby-go').disabled = !n;
@@ -280,7 +285,6 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
       $('daily-date').textContent = t('dailyDate', { date: day.charAt(0).toUpperCase() + day.slice(1) }) + (daily.lang !== getLang() ? ' ' + t('dailyLangNote') : '');
       $('daily-start').textContent = daily.start;
       $('daily-target').textContent = daily.target;
-      $('daily-teaser').textContent = t('dailyToday', { start: daily.start, target: daily.target });
       renderBoard($('daily-board'), daily.board, daily.mine);
       $('daily-go').textContent = signedIn() ? t('dailyStart') : t('dailyLoginStart');
       $('daily-note').textContent = daily.mine ? t('dailyMine', { time: fmtTime(daily.mine.ms), portals: plural(daily.mine.portals) }) : '';
@@ -321,11 +325,14 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
   }
   function renderOpp() {
     if (!run || run.mode !== 'duo') return;
-    $('rh-opp').innerHTML = [...run.opp.values()].map((o) => {
+    const all = [...run.opp.values()].filter((o) => !o.left || run.opp.size <= 5)
+      .sort((a, b) => (b.done ? 1 : 0) - (a.done ? 1 : 0) || (a.done && b.done ? a.ms - b.ms : 0));
+    const more = all.length - 5;
+    $('rh-opp').innerHTML = all.slice(0, 5).map((o) => {
       if (o.done) return esc(t('oppDone', { name: o.name, time: fmtTime(o.ms), portals: plural(o.portals) }));
       if (o.left) return esc(t('oppLeft', { name: o.name }));
       return esc(`${o.name}: ${plural(o.portals || 0)}${o.at ? ', ' + t('oppAt', { at: o.at }) : ''}`);
-    }).join('<br>');
+    }).join('<br>') + (more > 0 ? `<br><small>${esc(t('morePlayers', { n: more }))}</small>` : '');
   }
 
   // Ankunft in einem Flügel (von main.js nach jeder Reise gemeldet)
@@ -409,8 +416,8 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
       .sort((a, b) => a.ms - b.ms);
     const waiting = [...lastResult.opp.values()].filter((o) => !o.done && !o.left).map((o) => o.name);
     $('res-note').textContent = rows[0].me
-      ? (waiting.length ? t('duoFirst', { names: waiting.join(', ') }) : t('duoWon'))
-      : t('duoLost', { name: rows[0].name });
+      ? (waiting.length ? t('duoFirst', { names: waiting.length > 3 ? waiting.slice(0, 3).join(', ') + ' …' : waiting.join(', ') }) : t('duoWon'))
+      : (rows.length > 2 ? t('duoPlace', { rank: rows.findIndex((r) => r.me) + 1, total: rows.length + waiting.length, name: rows[0].name }) : t('duoLost', { name: rows[0].name }));
     $('res-board').innerHTML = rows.map((e, i) => `<tr${e.me ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(e.name)}</td><td>${e.portals}</td><td>${fmtTime(e.ms)}</td></tr>`).join('');
     $('res-board-wrap').querySelector('.board-head').textContent = t('result');
     $('res-board-wrap').classList.remove('hidden');

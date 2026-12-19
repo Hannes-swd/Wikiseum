@@ -38,7 +38,6 @@
       <nav class="directory modes" aria-label="Spielmodi" data-i18n-aria="modes">
         <div class="dir-head" data-i18n="modes">Spielmodi</div>
         <button type="button" id="mode-race"><span><b data-i18n="race">Wettlauf</b><small data-i18n="raceTeaser">Vom Start zum Ziel, nur über Portale. Allein oder zu zweit.</small></span><i>→</i></button>
-        <button type="button" id="mode-daily"><span><b data-i18n="daily">Tages-Speedrun</b><small id="daily-teaser" data-i18n="dailyTeaser">Heute für alle dieselbe Strecke, mit Bestenliste.</small></span><i>→</i></button>
         <button type="button" id="mode-admin" class="hidden"><span><b><span class="admin-star">★</span> <span data-i18n="admin">Admin</span></b><small data-i18n="adminTeaser">Admins verwalten, Tagesstrecke ändern.</small></span><i>→</i></button>
       </nav>
 
@@ -57,6 +56,11 @@
       <div id="view-race" class="view mode-view hidden">
         <button type="button" class="back-link" data-home data-i18n="back">← Zurück</button>
         <h2 class="mode-title" data-i18n="race">Wettlauf</h2>
+        <div class="mode-pick" role="tablist">
+          <button type="button" data-pick="daily"><b data-i18n="daily">Tages-Speedrun</b><small data-i18n="pickDaily">gegen alle</small></button>
+          <button type="button" data-pick="solo"><b data-i18n="solo">Allein</b><small data-i18n="pickSolo">eigene Strecke</small></button>
+          <button type="button" data-pick="duo"><b data-i18n="duo">Mit Freunden</b><small data-i18n="pickDuo">bis 20 Spieler</small></button>
+        </div>
         <p class="mode-sub" data-i18n="raceSub">Finde den Weg vom Start zum Ziel, nur über Portale und Links. Gezählt werden Zeit und Portale.</p>
         <div class="route-fields">
           <div class="field-wrap">
@@ -70,10 +74,6 @@
             <div id="race-target-picked" class="picked"></div>
           </div>
           <button type="button" id="race-random" class="link-btn" data-i18n="randomRoute">Zufällige Strecke</button>
-        </div>
-        <div class="seg" role="tablist">
-          <button type="button" class="on" data-seg="solo" data-i18n="solo">Allein</button>
-          <button type="button" data-seg="duo" data-i18n="duo">Zu zweit</button>
         </div>
         <div id="race-solo">
           <button type="button" id="race-go" class="resume" data-i18n="go">Los</button>
@@ -90,6 +90,7 @@
         <div id="duo-lobby" class="lobby hidden">
           <div class="dir-head acc-head"><span data-i18n="room">Raum</span><span id="lobby-code" class="lobby-code"></span></div>
           <div id="lobby-route" class="lobby-route"></div>
+          <div id="lobby-count" class="lobby-count"></div>
           <ul id="lobby-players" class="lobby-players"></ul>
           <p id="lobby-note" class="acc-note"></p>
           <button type="button" id="lobby-go" class="resume" disabled data-i18n="go">Los</button>
@@ -118,7 +119,13 @@
       <!-- Tages-Speedrun -->
       <div id="view-daily" class="view mode-view hidden">
         <button type="button" class="back-link" data-home data-i18n="back">← Zurück</button>
-        <h2 class="mode-title" data-i18n="daily">Tages-Speedrun</h2>
+        <h2 class="mode-title" data-i18n="race">Wettlauf</h2>
+        <div class="mode-pick" role="tablist">
+          <button type="button" data-pick="daily"><b data-i18n="daily">Tages-Speedrun</b><small data-i18n="pickDaily">gegen alle</small></button>
+          <button type="button" data-pick="solo"><b data-i18n="solo">Allein</b><small data-i18n="pickSolo">eigene Strecke</small></button>
+          <button type="button" data-pick="duo"><b data-i18n="duo">Mit Freunden</b><small data-i18n="pickDuo">bis 20 Spieler</small></button>
+        </div>
+
         <p id="daily-date" class="mode-sub"></p>
         <div class="route-show"><span id="daily-start">…</span><i>→</i><span id="daily-target">…</span></div>
         <button type="button" id="daily-go" class="resume">Starten</button>
