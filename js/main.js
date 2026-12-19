@@ -781,12 +781,20 @@ function drawPlan(ctx, w, h, cx, cz, scale, opts = {}) {
     ctx.stroke();
     ctx.restore();
   }
-  ctx.fillStyle = 'rgba(255,240,200,0.95)';
+  // Türen: helle Öffnung in der Wand
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(2, scale * 0.9);
+  ctx.beginPath();
   for (const d of doors) {
     const [sx, sz] = toS((d.from[0] + d.to[0]) / 2 * CELL, (d.from[1] + d.to[1]) / 2 * CELL);
-    const s = Math.max(3, 3.2 * scale);
-    ctx.fillRect(sx - s / 2, sz - s / 2, s, s);
+    const half = cs * 0.2;
+    if (d.from[0] !== d.to[0]) { ctx.moveTo(sx, sz - half); ctx.lineTo(sx, sz + half); }
+    else { ctx.moveTo(sx - half, sz); ctx.lineTo(sx + half, sz); }
   }
+  ctx.stroke();
+  ctx.restore();
   if (opts.labels) drawLabels(ctx, rooms, toS, cs, opts.hover);
   // Andere Besucher
   for (const p of mp.peers.values()) {
@@ -838,9 +846,11 @@ function drawLabels(ctx, rooms, toS, cs, hover) {
     }
     if (!box) continue; // kein Platz: Name erscheint beim Darüberfahren
     taken.push(box);
-    ctx.fillStyle = r === hover ? 'rgba(255,255,255,0.95)' : 'rgba(14,14,16,0.82)';
-    ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, h / 2); ctx.fill();
-    ctx.fillStyle = r === hover ? '#111' : '#fff';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3.5 * dpr;
+    ctx.strokeStyle = 'rgba(10,10,12,0.75)';
+    ctx.strokeText(text, box.x + box.w / 2, box.y + box.h / 2 + dpr);
+    ctx.fillStyle = '#fff';
     ctx.fillText(text, box.x + box.w / 2, box.y + box.h / 2 + dpr);
   }
 }
@@ -870,16 +880,10 @@ function roomAtScreen(e) {
 big.addEventListener('mousemove', (e) => {
   if (!bigView || !state.world) return;
   const r = roomAtScreen(e);
-  const tip = $('bigmap-tip');
-  if (r) {
-    tip.textContent = r.kind === 'corridor' ? tr('corridor') : r.kind === 'hall' ? tr('hall') : r.name.replace(/ › /g, ' › ');
-    tip.classList.remove('hidden');
-    tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px';
-  } else tip.classList.add('hidden');
   big.style.cursor = r ? 'pointer' : 'default';
   if (r !== bigHover) { bigHover = r; redrawBigMap(); }
 });
-big.addEventListener('mouseleave', () => { bigHover = null; $('bigmap-tip').classList.add('hidden'); redrawBigMap(); });
+big.addEventListener('mouseleave', () => { bigHover = null; redrawBigMap(); });
 function openBigMap() {
   $('bigmap').classList.remove('hidden');
   $('bigmap-title').textContent = tr('floorplan') + ': ' + state.article.displayTitle;
@@ -901,7 +905,6 @@ function openBigMap() {
 function closeBigMap() {
   if ($('bigmap').classList.contains('hidden')) return;
   $('bigmap').classList.add('hidden');
-  $('bigmap-tip').classList.add('hidden');
   updateLockUi();
 }
 big.addEventListener('click', (e) => {
