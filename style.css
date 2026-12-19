@@ -337,3 +337,6 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 #view-ach:not(.hidden) { flex: 1; min-height: 0; }
 #view-ach #ach-list { flex: 1; min-height: 0; overflow-y: auto; margin-right: -12px; padding-right: 12px; }
 #view-ach ~ .start-foot, .start-panel:has(#view-ach:not(.hidden)) .start-foot { padding-top: 20px; }
+.ach-btn.hidden { display: none; }
+.admin-btn { color: #b8860b; }
+.admin-btn:hover, .admin-btn.on { color: #8a6408; }

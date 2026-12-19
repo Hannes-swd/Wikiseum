@@ -64,6 +64,8 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     for (const v of ['home', 'race', 'daily', 'admin', 'ach']) $(`view-${v}`).classList.toggle('hidden', v !== name);
     $('start').querySelector('.start-panel').scrollTop = 0;
     if (name === 'daily') loadDaily();
+    $('mode-admin').classList.toggle('on', name === 'admin');
+    $('ach-btn').classList.toggle('on', name === 'ach');
   }
   document.querySelectorAll('[data-home]').forEach((b) => b.addEventListener('click', () => { leaveRoom(); showView('home'); }));
   // Ein Menüpunkt „Wettlauf“: darin Tages-Speedrun, allein oder mit Freunden
@@ -78,7 +80,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
   }
   document.querySelectorAll('.mode-pick button').forEach((b) => b.addEventListener('click', () => pickMode(b.dataset.pick)));
   $('mode-race').addEventListener('click', () => pickMode(room ? 'duo' : 'daily'));
-  $('mode-admin').addEventListener('click', () => showView('admin'));
+  $('mode-admin').addEventListener('click', () => showView($('view-admin').classList.contains('hidden') ? 'admin' : 'home'));
 
   // ---------- Wettlauf: Eingabe ----------
   // Gewählte echte Seite unter dem Feld zeigen
