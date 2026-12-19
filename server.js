@@ -1,5 +1,6 @@
 // Lokaler Webserver: node server.js  ->  http://localhost:8080
 // Liefert die Seite aus und stellt unter /api/ws denselben Mehrspieler-Treffpunkt bereit wie Vercel.
+import './lib/localenv.js'; // zuerst: Umgebungsvariablen für die anderen Module
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
@@ -7,13 +8,6 @@ import { fileURLToPath } from 'url';
 import { attachHub } from './lib/hub.js';
 import configHandler from './api/config.js';
 
-// .env.local (von `vercel env pull`) lokal einlesen
-try {
-  for (const line of fs.readFileSync(new URL('./.env.local', import.meta.url), 'utf8').split(/\r?\n/)) {
-    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*"?(.*?)"?\s*$/);
-    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2];
-  }
-} catch {}
 
 const PORT = process.env.PORT || 8080;
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
