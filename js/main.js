@@ -267,7 +267,8 @@ async function travel(title, opts = {}) {
     updateLockUi();
   } catch (err) {
     console.error(err);
-    toast(`„${title}“ konnte nicht geladen werden: ${err.message}`);
+    // Hintergrund-Flügel im Startmenü: Fehler still übergehen, der nächste kommt ja gleich
+    if (!backdrop) toast(`„${title}“ konnte nicht geladen werden: ${err.message}`);
     if (state.warp) endWarp();
     if (!state.world) showStart();
   } finally {
@@ -801,7 +802,7 @@ window.__wikiseum = { state, camera, renderer, travel, interact, goBack, pick, m
 const BACKDROPS = {
   de: ['Paris', 'Erster Weltkrieg', 'Mond', 'Schwarzes Loch', 'Eiffelturm', 'Römisches Reich', 'Hauskatze', 'Mona Lisa',
     'Albert Einstein', 'Pyramiden von Gizeh', 'Vulkan', 'Dinosaurier', 'Internationale Raumstation', 'Tokio',
-    'Wolfgang Amadeus Mozart', 'Saturn (Planet)', 'Amazonas-Regenwald', 'Antike Olympische Spiele', 'Leonardo da Vinci', 'Titanic'],
+    'Wolfgang Amadeus Mozart', 'Saturn (Planet)', 'Amazonas-Regenwald', 'Olympische Spiele', 'Leonardo da Vinci', 'Titanic'],
   en: ['Paris', 'World War I', 'Moon', 'Black hole', 'Eiffel Tower', 'Roman Empire', 'Cat', 'Mona Lisa',
     'Albert Einstein', 'Great Pyramid of Giza', 'Volcano', 'Dinosaur', 'International Space Station', 'Tokyo',
     'Wolfgang Amadeus Mozart', 'Saturn', 'Amazon rainforest', 'Ancient Olympic Games', 'Leonardo da Vinci', 'Titanic'],
