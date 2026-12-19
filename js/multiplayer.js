@@ -157,6 +157,15 @@ export function createMultiplayer({ scene }) {
       if (m.wing !== wing || m.id === myId) return;
       if (m.t === 's') {
         const p = peers.get(m.id) || addPeer(m);
+        if (m.n && m.n !== p.name) {
+          // Umbenannt: neues Namensschild
+          p.name = m.n;
+          p.group.remove(p.tag);
+          p.tag.material.map.dispose(); p.tag.material.dispose();
+          p.tag = nameTag(m.n);
+          p.tag.position.y = HEIGHT + 0.32;
+          p.group.add(p.tag);
+        }
         const now = performance.now();
         p.last = now; p.ty = m.y;
         // Zeitstempel des Absenders: gleichmäßige Abstände trotz schwankender Netzlaufzeit

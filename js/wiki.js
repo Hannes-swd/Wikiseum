@@ -128,9 +128,23 @@ function newSection(title, level, parent) {
   return { title, level, parent, paragraphs: [], images: [], links: [], facts: [] };
 }
 
-export async function loadArticle(lang, title) {
+// Artikel-Cache: hält auch laufende Anfragen, damit Vorladen und Reisen dieselbe Anfrage teilen.
+const CACHE_MAX = 60;
+function remember(key, value) {
+  cache.delete(key);
+  cache.set(key, value);
+  while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+}
+export function loadArticle(lang, title) {
   const key = lang + ':' + title;
-  if (cache.has(key)) return cache.get(key);
+  if (cache.has(key)) { const v = cache.get(key); remember(key, v); return v; }
+  const p = fetchArticle(lang, title, key).catch((e) => { cache.delete(key); throw e; });
+  remember(key, p);
+  return p;
+}
+export const isArticleCached = (lang, title) => cache.has(lang + ':' + title);
+
+async function fetchArticle(lang, title, key) {
 
   const url = `${api(lang)}?action=parse&format=json&formatversion=2&origin=*&redirects=1` +
     `&prop=text|displaytitle&disableeditsection=1&disabletoc=1&page=${encodeURIComponent(title)}`;
@@ -225,7 +239,6 @@ export async function loadArticle(lang, title) {
 
   const displayTitle = cleanText(new DOMParser().parseFromString(data.parse.displaytitle || data.parse.title, 'text/html').body) || data.parse.title;
   const article = { lang, title: data.parse.title, displayTitle, sections: finalSections };
-  cache.set(key, article);
-  cache.set(lang + ':' + data.parse.title, article);
+  remember(lang + ':' + data.parse.title, Promise.resolve(article));
   return article;
 }

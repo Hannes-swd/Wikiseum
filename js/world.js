@@ -1,4 +1,5 @@
 // Baut aus Grundriss + Artikel die 3D-Szene eines Museumsflügels (moderner, cleaner Stil).
+import { loadMedia, mediaMaterial } from './media.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CELL, DIRS } from './layout.js';
@@ -391,7 +392,11 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
           lazy(cap, () => captionTexture(ex.img.caption, renderer), slot.x, slot.z);
         }
         place(obj, slot, cy);
-        imageJobs.push({ apply: (tex) => { pic.material = mat(new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); }, url: ex.img.src, x: slot.x, z: slot.z });
+        imageJobs.push({ apply: (m) => {
+          pic.material = mat(mediaMaterial(m));
+          // Transparentes Bild: wie eine Collage auf einem Grund, der sich vom Motiv abhebt
+          if (m.transparent) matte.material = mat(new THREE.MeshStandardMaterial({ color: m.lum > 0.62 ? 0x2c2c30 : 0xe6e4df, roughness: 0.95 }));
+        }, url: ex.img.src, x: slot.x, z: slot.z });
         tag(obj, ex, room, 'image');
         const pi = interactives.indexOf(pool); if (pi >= 0) interactives.splice(pi, 1);
         addSpot(slot, room);
@@ -446,7 +451,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     const sw = ar > fw / fh ? fw : fh * ar, sh = sw / ar;
     front.scale.set(sw / fw, sh / fh, 1); backF.scale.set(sw / fw, sh / fh, 1);
     edge.scale.set((sw + 0.08) / (fw + 0.08), (sh + 0.08) / (fh + 0.08), 1);
-    imageJobs.unshift({ apply: (tex) => { const m = mat(new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); front.material = m; backF.material = m; }, url: leadImg.src, x: HALF, z: HALF });
+    imageJobs.unshift({ apply: (m) => setLead(m, false), url: leadImg.src, x: HALF, z: HALF });
   } else {
     // Kein Bild im Artikel: Wikipedia-Artikelbild versuchen, sonst saubere weiße Titelkarte
     const card = () => {
@@ -458,15 +463,21 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     card();
     leadFallback = (url) => {
       if (!url) return;
-      loadTex(url, (tex) => {
-        const ar = tex.image.width / tex.image.height || 1.4;
-        const sw = ar > fw / fh ? fw : fh * ar, sh = sw / ar;
-        front.scale.set(sw / fw, sh / fh, 1); backF.scale.set(sw / fw, sh / fh, 1);
-        edge.scale.set((sw + 0.08) / (fw + 0.08), (sh + 0.08) / (fh + 0.08), 1);
-        const m = mat(new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
-        front.material = m; backF.material = m;
-      }, () => {});
+      loadTex(url, (m) => setLead(m, true), () => {}, HALF, HALF);
     };
+  }
+  // Leitbild über dem Sockel. Transparente Bilder schweben frei, ohne Tafel und Rahmen.
+  function setLead(m, resize) {
+    if (resize) {
+      const ar = m.w / m.h || 1.4;
+      const sw = ar > fw / fh ? fw : fh * ar, sh = sw / ar;
+      front.scale.set(sw / fw, sh / fh, 1); backF.scale.set(sw / fw, sh / fh, 1);
+      edge.scale.set((sw + 0.08) / (fw + 0.08), (sh + 0.08) / (fh + 0.08), 1);
+    }
+    const material = mat(mediaMaterial(m));
+    front.material = material; backF.material = material;
+    edge.visible = !m.transparent;
+    if (m.transparent) { front.position.z = 0.002; backF.position.z = -0.002; }
   }
   for (const m of [front, backF, edge]) { m.userData.exhibit = intro; m.userData.room = hall; interactives.push(m); }
   plinth?.traverse((o) => { if (o.isMesh) { o.userData.exhibit = intro; o.userData.room = hall; interactives.push(o); } });
@@ -482,24 +493,22 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   }
 
   // ---------- Bilder laden (nächste zuerst) ----------
-  const loader = new THREE.TextureLoader();
-  loader.setCrossOrigin('anonymous');
   let active = 0, disposed = false;
   const pending = imageJobs.slice();
-  const loadTex = (url, cb, fail) => loader.load(url, (tex) => {
-    if (disposed) { tex.dispose(); return; }
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    disposables.push(tex);
-    cb(tex);
-  }, undefined, fail);
+  const gifs = [];
+  const loadTex = (url, cb, fail, x = HALF, z = HALF) => loadMedia(url, renderer).then((m) => {
+    if (disposed) { m.dispose(); return; }
+    disposables.push(m);
+    if (m.animated) gifs.push({ m, x, z });
+    cb(m);
+  }).catch(() => fail && fail());
   function pump() {
     const px = world.player?.x ?? HALF, pz = world.player?.z ?? HALF + 8;
     pending.sort((a, b) => ((a.x - px) ** 2 + (a.z - pz) ** 2) - ((b.x - px) ** 2 + (b.z - pz) ** 2));
     while (active < 6 && pending.length && !disposed) {
       const job = pending.shift();
       active++;
-      loadTex(job.url, (tex) => { active--; job.apply(tex); pump(); }, () => { active--; pump(); });
+      loadTex(job.url, (m) => { active--; job.apply(m); pump(); }, () => { active--; pump(); }, job.x, job.z);
     }
   }
 
@@ -508,7 +517,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     for (const p of portals) {
       const url = map.get(p.ex.title);
       if (!url) continue;
-      pending.push({ url, x: p.x, z: p.z, apply: (tex) => { p.root.userData.uniforms.uTex.value = tex; p.root.userData.uniforms.uHasTex.value = 1; } });
+      pending.push({ url, x: p.x, z: p.z, apply: (m) => { p.root.userData.uniforms.uTex.value = m.tex; p.root.userData.uniforms.uHasTex.value = 1; } });
     }
     pump();
   }
@@ -539,6 +548,13 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     // Mittelstück
     floatG.rotation.y = t * 0.25;
     floatG.position.y = 2.7 + Math.sin(t * 0.9) * 0.08;
+
+    // Animierte GIFs nur in der Nähe abspielen
+    if (world.player) {
+      for (const a of gifs) {
+        if (Math.abs(a.x - world.player.x) < 30 && Math.abs(a.z - world.player.z) < 30) a.m.update(dt);
+      }
+    }
 
     // Lazy-Texturen
     lazyTimer -= dt;

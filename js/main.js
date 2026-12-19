@@ -9,6 +9,7 @@ import { searchTitles, randomTitle, loadArticle, fetchThumbs } from './wiki.js';
 import { buildLayout, CELL } from './layout.js';
 import { buildWorld } from './world.js';
 import { createMultiplayer } from './multiplayer.js';
+import { initAccount } from './account.js';
 
 const hslCss = (c) => `hsl(${Math.round(c.h * 360)}, ${Math.round(c.s * 100)}%, ${Math.round(c.l * 100)}%)`;
 
@@ -93,9 +94,33 @@ function updatePeople() {
   const el = $('where-people');
   el.textContent = shownPeople === 0 ? '' : shownPeople === 1 ? '1 weiterer Besucher in diesem Flügel' : `${shownPeople} weitere Besucher in diesem Flügel`;
 }
-const nameInput = $('name');
-nameInput.value = mp.me.name;
-nameInput.addEventListener('change', () => mp.setName(nameInput.value));
+// Name: auf der Startseite und im Pausenmenü, beide Felder bleiben gleich
+// Konto: als Gast nur ein Name im Browser; angemeldet wird der Name im Konto gespeichert
+let account = null;
+{
+  const el = $('name');
+  el.value = mp.me.name;
+  const save = () => { mp.setName(el.value); el.value = mp.me.name; account?.saveName(mp.me.name); };
+  el.addEventListener('change', save);
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { save(); el.blur(); } });
+  const btn = $('btn-login');
+  initAccount({
+    getName: () => mp.me.name,
+    setName: (n) => { mp.setName(n); el.value = mp.me.name; },
+    onChange: ({ signedIn, email }) => {
+      $('acc-status').textContent = signedIn ? email || 'Angemeldet' : 'Gast';
+      $('acc-note').textContent = signedIn
+        ? 'Dein Name ist in deinem Konto gespeichert und auf jedem Gerät derselbe.'
+        : 'So sehen dich die anderen Besucher. Ohne Anmeldung bist du Gast, dein Name bleibt in diesem Browser gespeichert.';
+      btn.textContent = signedIn ? 'Abmelden' : 'Mit E-Mail anmelden';
+    },
+  }).then((acc) => {
+    if (!acc.available) return;
+    account = acc;
+    btn.classList.remove('hidden');
+    btn.addEventListener('click', () => (acc.signedIn() ? acc.signOut() : acc.signIn()));
+  }).catch((e) => console.warn('Anmeldung nicht verfügbar', e));
+}
 
 function readOptions() {
   state.lang = $('lang').value;
@@ -156,6 +181,8 @@ function enterMuseum(title) {
 
 function showStart() {
   document.exitPointerLock?.();
+  if (typeof scheduleBackdrop === 'function' && state.world) setTimeout(scheduleBackdrop, 0);
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   state.attract = true;
   mp.leave();
   updatePeople();
@@ -191,7 +218,9 @@ async function travel(title, opts = {}) {
   try {
     const [article, models] = await Promise.all([loadArticle(state.lang, title), modelsReady, fontsReady]);
     await warpIn;
-    if (push && state.article) state.history.push(state.article.title);
+    // Vom Startmenü aus beginnt ein neuer Rundgang; Hintergrund-Flügel zählen nicht als „zurück“
+    if (state.attract && !backdrop) state.history = [];
+    else if (push && state.article && !backdrop) state.history.push(state.article.title);
     const layout = buildLayout(article, state.seed);
     const backTitle = state.history[state.history.length - 1] || null;
     const world = buildWorld(layout, article, { renderer, backTitle, models });
@@ -221,8 +250,6 @@ async function travel(title, opts = {}) {
     $('hud').classList.remove('hidden');
     $('where-article').textContent = article.displayTitle;
     const prev = state.history[state.history.length - 1];
-    $('btn-back').disabled = !prev;
-    $('btn-back-label').textContent = prev ? `Zurück zu „${prev}“` : 'Zurück';
     state.wasLocked = false;
     state.paused = false;
     updateLockUi();
@@ -250,7 +277,7 @@ function goBack() {
   travel(prev, { push: false, color: '#ff9a52' });
 }
 
-$('btn-search').addEventListener('click', () => { state.paused = false; updateLockUi(); showStart(); });
+$('btn-mainmenu').addEventListener('click', () => { state.paused = false; updateLockUi(); showStart(); });
 $('btn-resume').addEventListener('click', resume);
 $('btn-map').addEventListener('click', () => { state.paused = false; updateLockUi(); openBigMap(); });
 $('btn-menu').addEventListener('click', () => { state.paused = true; updateLockUi(); });
@@ -260,7 +287,6 @@ function resume() {
   state.paused = false;
   if (isTouch) updateLockUi(); else canvas.requestPointerLock();
 }
-$('btn-back').addEventListener('click', goBack);
 $('btn-wiki').addEventListener('click', () => {
   if (state.article) window.open(`https://${state.lang}.wikipedia.org/wiki/${encodeURIComponent(state.article.title.replace(/ /g, '_'))}`, '_blank', 'noopener');
 });
@@ -577,10 +603,13 @@ function frame(now) {
   const hit = !modal && (state.locked || isTouch) ? pick() : null;
   if (hit !== state.hover) {
     state.hover = hit;
+    const ex = hit?.userData.exhibit;
+    if (ex && (ex.type === 'link' || ex.type === 'back')) prefetch(ex.title);
     state.world.setHover(hit);
     $('crosshair').classList.toggle('on', !!hit);
   }
   state.world.update(dt, t);
+  if (!state.attract) prefetchNearby(dt);
   if (!state.attract) mp.sendState(state.x, state.z, state.yaw, speedNow, state.h);
   mp.update(dt);
   if (mp.count() !== shownPeople) updatePeople();
@@ -609,6 +638,30 @@ function updateWarp(dt) {
   $('warp').style.transform = `scale(${1 + e * 0.6})`;
   const fov = 70 + e * 50;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+}
+
+// Ziel eines Portals vorladen (beim Anschauen oder wenn man nah davor steht),
+// damit die Reise ohne Warten startet. Das Ergebnis landet im Artikel-Cache.
+const prefetched = new Set();
+function prefetch(title) {
+  if (!title) return;
+  const key = state.lang + ':' + title;
+  if (prefetched.has(key)) return;
+  prefetched.add(key);
+  loadArticle(state.lang, title).then((a) => {
+    // Leitbild schon in den Browser-Cache holen
+    const img = a.sections[0]?.images?.[0] || a.sections.map((x) => x.images[0]).find(Boolean);
+    if (img) { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = img.src; }
+  }).catch(() => prefetched.delete(key));
+}
+let nearTimer = 0;
+function prefetchNearby(dt) {
+  nearTimer -= dt;
+  if (nearTimer > 0 || !state.world) return;
+  nearTimer = 0.5;
+  for (const p of state.world.portals) {
+    if (Math.abs(p.x - state.x) < 6 && Math.abs(p.z - state.z) < 6) prefetch(p.ex.title);
+  }
 }
 
 function portalColor(ex) {
@@ -737,8 +790,44 @@ mini.addEventListener('click', () => state.world && openBigMap());
 window.__wikiseum = { state, camera, renderer, travel, interact, goBack, pick, mp };
 
 // ---------- Start ----------
-const BACKDROP = { de: 'Museum', en: 'Museum', fr: 'Musée', es: 'Museo', it: 'Museo', nl: 'Museum' };
-if (!fromHash()) {
-  showStart();
-  travel(BACKDROP[state.lang] || 'Museum', { push: false, backdrop: true });
+// Hintergrund des Startmenüs: wechselt alle paar Sekunden zu einem anderen Flügel
+const BACKDROPS = {
+  de: ['Paris', 'Erster Weltkrieg', 'Mond', 'Schwarzes Loch', 'Eiffelturm', 'Römisches Reich', 'Hauskatze', 'Mona Lisa',
+    'Albert Einstein', 'Pyramiden von Gizeh', 'Vulkan', 'Dinosaurier', 'Internationale Raumstation', 'Tokio',
+    'Wolfgang Amadeus Mozart', 'Saturn (Planet)', 'Amazonas-Regenwald', 'Antike Olympische Spiele', 'Leonardo da Vinci', 'Titanic'],
+  en: ['Paris', 'World War I', 'Moon', 'Black hole', 'Eiffel Tower', 'Roman Empire', 'Cat', 'Mona Lisa',
+    'Albert Einstein', 'Great Pyramid of Giza', 'Volcano', 'Dinosaur', 'International Space Station', 'Tokyo',
+    'Wolfgang Amadeus Mozart', 'Saturn', 'Amazon rainforest', 'Ancient Olympic Games', 'Leonardo da Vinci', 'Titanic'],
+};
+const BACKDROP_SECONDS = 9;
+let backdropTimer = null, backdropNext = null;
+const backdropActive = () => state.attract && !$('start').classList.contains('hidden');
+function pickBackdrop() {
+  const list = BACKDROPS[state.lang] || BACKDROPS.en;
+  const current = state.article?.title;
+  let t;
+  do t = list[Math.floor(Math.random() * list.length)]; while (list.length > 1 && t === current);
+  // schon im Hintergrund laden, damit der Wechsel ohne Wartezeit klappt
+  loadArticle(state.lang, t).catch(() => {});
+  return t;
 }
+function scheduleBackdrop() {
+  clearTimeout(backdropTimer);
+  backdropNext = pickBackdrop();
+  backdropTimer = setTimeout(async () => {
+    if (!backdropActive() || state.busy) { scheduleBackdrop(); return; }
+    const title = backdropNext;
+    $('fade').classList.add('on');
+    await new Promise((r) => setTimeout(r, 700));
+    if (backdropActive()) {
+      state.attractA = Math.random() * Math.PI * 2;
+      await travel(title, { push: false, backdrop: true });
+    }
+    $('fade').classList.remove('on');
+    scheduleBackdrop();
+  }, BACKDROP_SECONDS * 1000);
+}
+// Beim Laden der Seite immer ins Hauptmenü, auch wenn in der Adresse ein Artikel steht
+if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+showStart();
+travel(pickBackdrop(), { push: false, backdrop: true }).then(scheduleBackdrop);

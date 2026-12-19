@@ -44,9 +44,17 @@
         <button type="button" id="random"><span>Irgendein Flügel</span><i>→</i></button>
       </nav>
 
+      <section class="account" aria-label="Konto">
+        <div class="dir-head acc-head"><span>Konto</span><span id="acc-status">Gast</span></div>
+        <label class="acc-name">Name
+          <input id="name" type="text" maxlength="24" autocomplete="nickname" spellcheck="false" />
+        </label>
+        <p id="acc-note" class="acc-note">So sehen dich die anderen Besucher. Ohne Anmeldung bist du Gast, dein Name bleibt in diesem Browser gespeichert.</p>
+        <button id="btn-login" class="acc-login hidden" type="button">Mit E-Mail anmelden</button>
+      </section>
+
       <div class="start-foot">
         <div class="settings">
-          <label title="So sehen dich andere Besucher">Name <input id="name" type="text" maxlength="24" size="10" /></label>
           <label>Sprache
             <select id="lang">
               <option value="de">Deutsch</option>
@@ -66,6 +74,7 @@
 
   <!-- Warp-Übergang -->
   <div id="warp"></div>
+  <div id="fade"></div>
 
   <!-- Ladebildschirm -->
   <div id="loading" class="screen hidden"><div><div class="spinner"></div><p id="loading-text">Lade …</p></div></div>
@@ -87,10 +96,9 @@
       <div id="where-people" class="pause-people"></div>
       <button id="btn-resume" class="resume">Weiter</button>
       <nav class="directory pause-nav">
-        <button id="btn-back"><span id="btn-back-label">Zurück</span><i>←</i></button>
         <button id="btn-map"><span>Grundriss</span><i>M</i></button>
-        <button id="btn-search"><span>Anderes Thema suchen</span><i>→</i></button>
         <button id="btn-wiki"><span>Artikel auf Wikipedia</span><i>↗</i></button>
+        <button id="btn-mainmenu"><span>Hauptmenü</span><i>→</i></button>
       </nav>
       <dl class="keys">
         <dt>WASD</dt><dd>gehen</dd>
