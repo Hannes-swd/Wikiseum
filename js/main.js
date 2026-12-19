@@ -188,6 +188,7 @@ onLangChange((lang) => {
 
 // Spielmodi (Wettlauf, Tages-Speedrun)
 const game = createGame({
+  isAdmin: () => isAdmin,
   mp,
   account: () => account,
   getLang: () => $('lang').value,
@@ -417,7 +418,8 @@ chatInput.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') closeChat();
 });
 chatInput.addEventListener('blur', () => setTimeout(closeChat, 0));
-mp.onChat(({ name, admin, text }) => {
+mp.onChat(({ name, admin, text, me }) => {
+  if (me) admin = isAdmin;
   const li = document.createElement('li');
   li.innerHTML = `<b>${admin ? '<span class="admin-star">★</span> ' : ''}${esc(name)}</b>${esc(text)}`;
   $('chat-log').append(li);

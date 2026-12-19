@@ -34,7 +34,9 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
  * @param {() => void} o.releaseMouse
  * @param {(msg: string) => void} o.toast
  */
-export function createGame({ mp, account, getLang, enter, showStart, releaseMouse, toast }) {
+export function createGame({ mp, account, getLang, enter, showStart, releaseMouse, toast, isAdmin = () => false }) {
+  // Name mit Admin-Stern (als HTML)
+  const who = (name, admin) => `${admin ? STAR : ''}${esc(name)}`;
   let run = null;   // laufender Lauf
   let room = null;  // Raum für den Wettlauf zu zweit
   let timer = 0;
@@ -195,7 +197,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
     if (!inRoom) return;
     $('lobby-code').textContent = room.code;
     $('lobby-route').textContent = room.route ? `${room.route.start} → ${room.route.target}` : t('waitRoute');
-    const players = [`<li>${esc(mp.me.name)} <small>${t('you')}${room.host ? ', ' + t('host') : ''}</small></li>`]
+    const players = [`<li>${who(mp.me.name, isAdmin())} <small>${t('you')}${room.host ? ', ' + t('host') : ''}</small></li>`]
       .concat([...room.others.values()].map((o) => `<li>${o.admin ? STAR : ''}${esc(o.name)} <small>${o.host ? t('host') : t('present')}</small></li>`));
     $('lobby-players').innerHTML = players.join('');
     const n = room.others.size;
@@ -228,7 +230,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
     } else if (m.t === 'r-bye') {
       const o = room.others.get(m.id);
       room.others.delete(m.id);
-      if (o && run?.mode === 'duo') { run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: o.name, left: true }); renderOpp(); }
+      if (o && run?.mode === 'duo') { run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: o.name, admin: o.admin, left: true }); renderOpp(); }
       renderLobby();
     } else if (m.t === 'r-msg') {
       const o = room.others.get(m.id) || { name: m.name };
@@ -240,16 +242,16 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
         room.route = d;
         countdownThen(() => begin({ mode: 'duo', ...d }));
       } else if (m.k === 'prog' && run?.mode === 'duo') {
-        run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, at: String(m.d.at || ''), portals: m.d.portals | 0 });
+        run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, admin: !!m.ad, at: String(m.d.at || ''), portals: m.d.portals | 0 });
         renderOpp();
       } else if (m.k === 'done' && run?.mode === 'duo') {
-        run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, done: true, ms: +m.d.ms || 0, portals: m.d.portals | 0 });
+        run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, admin: !!m.ad, done: true, ms: +m.d.ms || 0, portals: m.d.portals | 0 });
         renderOpp();
       } else if (m.k === 'leave' && run?.mode === 'duo') {
-        run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, left: true });
+        run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, admin: !!m.ad, left: true });
         renderOpp();
       } else if (m.k === 'done' && lastResult?.mode === 'duo') {
-        lastResult.opp.set(m.id, { name: m.name, done: true, ms: +m.d.ms || 0, portals: m.d.portals | 0 });
+        lastResult.opp.set(m.id, { name: m.name, admin: !!m.ad, done: true, ms: +m.d.ms || 0, portals: m.d.portals | 0 });
         renderDuoResult();
       }
       renderLobby();
@@ -329,9 +331,10 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
       .sort((a, b) => (b.done ? 1 : 0) - (a.done ? 1 : 0) || (a.done && b.done ? a.ms - b.ms : 0));
     const more = all.length - 5;
     $('rh-opp').innerHTML = all.slice(0, 5).map((o) => {
-      if (o.done) return esc(t('oppDone', { name: o.name, time: fmtTime(o.ms), portals: plural(o.portals) }));
-      if (o.left) return esc(t('oppLeft', { name: o.name }));
-      return esc(`${o.name}: ${plural(o.portals || 0)}${o.at ? ', ' + t('oppAt', { at: o.at }) : ''}`);
+      const star = o.admin ? STAR : '';
+      if (o.done) return star + esc(t('oppDone', { name: o.name, time: fmtTime(o.ms), portals: plural(o.portals) }));
+      if (o.left) return star + esc(t('oppLeft', { name: o.name }));
+      return star + esc(`${o.name}: ${plural(o.portals || 0)}${o.at ? ', ' + t('oppAt', { at: o.at }) : ''}`);
     }).join('<br>') + (more > 0 ? `<br><small>${esc(t('morePlayers', { n: more }))}</small>` : '');
   }
 
@@ -411,14 +414,14 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
   }
   function renderDuoResult() {
     if (!lastResult || lastResult.mode !== 'duo') return;
-    const rows = [{ name: mp.me.name, ms: lastResult.ms, portals: lastResult.portals, me: true }]
-      .concat([...lastResult.opp.values()].filter((o) => o.done).map((o) => ({ name: o.name, ms: o.ms, portals: o.portals })))
+    const rows = [{ name: mp.me.name, admin: isAdmin(), ms: lastResult.ms, portals: lastResult.portals, me: true }]
+      .concat([...lastResult.opp.values()].filter((o) => o.done).map((o) => ({ name: o.name, admin: o.admin, ms: o.ms, portals: o.portals })))
       .sort((a, b) => a.ms - b.ms);
     const waiting = [...lastResult.opp.values()].filter((o) => !o.done && !o.left).map((o) => o.name);
     $('res-note').textContent = rows[0].me
       ? (waiting.length ? t('duoFirst', { names: waiting.length > 3 ? waiting.slice(0, 3).join(', ') + ' …' : waiting.join(', ') }) : t('duoWon'))
       : (rows.length > 2 ? t('duoPlace', { rank: rows.findIndex((r) => r.me) + 1, total: rows.length + waiting.length, name: rows[0].name }) : t('duoLost', { name: rows[0].name }));
-    $('res-board').innerHTML = rows.map((e, i) => `<tr${e.me ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(e.name)}</td><td>${e.portals}</td><td>${fmtTime(e.ms)}</td></tr>`).join('');
+    $('res-board').innerHTML = rows.map((e, i) => `<tr${e.me ? ' class="me"' : ''}><td>${i + 1}</td><td>${who(e.name, e.admin)}</td><td>${e.portals}</td><td>${fmtTime(e.ms)}</td></tr>`).join('');
     $('res-board-wrap').querySelector('.board-head').textContent = t('result');
     $('res-board-wrap').classList.remove('hidden');
   }
