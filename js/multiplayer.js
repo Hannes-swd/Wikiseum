@@ -19,6 +19,29 @@ function visitorProfile() {
   return { name, color };
 }
 
+// Bodengeschwindigkeit einer Laufanimation (Modell-Einheiten/s): Wie schnell gleitet der
+// jeweils tiefere Fuß nach hinten, während er auf dem Boden steht?
+function groundSpeed(gltf, name) {
+  const clip = gltf.animations.find((c) => c.name === name);
+  const root = cloneSkinned(gltf.scene);
+  const fL = root.getObjectByName('FootL'), fR = root.getObjectByName('FootR');
+  if (!clip || !fL || !fR) return 1;
+  const mixer = new THREE.AnimationMixer(root);
+  mixer.clipAction(clip).play();
+  const N = 96, step = clip.duration / N;
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  let prev = null, sum = 0, n = 0;
+  for (let i = 0; i <= N; i++) {
+    mixer.setTime(i * step);
+    root.updateMatrixWorld(true);
+    a.setFromMatrixPosition(fL.matrixWorld); b.setFromMatrixPosition(fR.matrixWorld);
+    const id = a.y < b.y ? 'L' : 'R', z = a.y < b.y ? a.z : b.z;
+    if (prev && prev.id === id) { sum += Math.abs(z - prev.z) / step; n++; }
+    prev = { id, z };
+  }
+  return n ? sum / n : 1;
+}
+
 function nameTag(text) {
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
@@ -44,12 +67,16 @@ export function createMultiplayer({ scene }) {
   const peers = new Map();
   let ws = null, myId = null, wing = null, delay = 800, lastSend = 0, lastSent = '';
   let template = null, clips = null;
+  const natural = { Walking: 1.2, Running: 1.5 };
 
   const modelReady = new GLTFLoader().loadAsync(MODEL_URL).then((g) => {
     template = g.scene;
     clips = g.animations;
     const box = new THREE.Box3().setFromObject(template);
     template.userData.scale = HEIGHT / (box.max.y - box.min.y);
+    // Wie schnell bewegt sich der Fuß am Boden, wenn die Animation normal läuft? (m/s)
+    natural.Walking = groundSpeed(g, 'Walking') * template.userData.scale;
+    natural.Running = groundSpeed(g, 'Running') * template.userData.scale;
     for (const p of peers.values()) attachBody(p);
   }).catch((e) => console.warn('Avatar-Modell nicht geladen', e));
 
@@ -74,23 +101,29 @@ export function createMultiplayer({ scene }) {
       if (!LOOP.includes(clip.name)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
       p.actions[clip.name] = a;
     }
-    p.mixer.addEventListener('finished', () => { p.emote = null; fadeTo(p, LOOP[p.anim]); });
+    p.mixer.addEventListener('finished', () => { p.emote = null; p.current = null; fadeTo(p, p.loop, 0.25); });
     p.current = null;
+    p.loop = 'Idle';
     fadeTo(p, 'Idle', 0);
   }
 
   function fadeTo(p, name, dur = 0.25) {
     const next = p.actions?.[name];
     if (!next || p.current === next) return;
+    const prev = p.current;
     next.reset().setEffectiveWeight(1).fadeIn(dur).play();
+    // Gehen <-> Rennen: Schrittphase übernehmen, damit die Füße nicht springen
+    if (prev && LOOP.includes(name) && name !== 'Idle' && (prev.getClip().name === 'Walking' || prev.getClip().name === 'Running')) {
+      next.time = (prev.time / prev.getClip().duration) * next.getClip().duration;
+    }
     if (p.current) p.current.fadeOut(dur);
     p.current = next;
   }
 
   function addPeer(m) {
     const group = new THREE.Group();
-    const p = { id: m.id, name: m.n, color: m.c, group, x: m.x, z: m.z, yaw: m.y, tx: m.x, tz: m.z, ty: m.y,
-      anim: m.a, emote: null, last: performance.now(), body: null };
+    const p = { id: m.id, name: m.n, color: m.c, group, x: m.x, z: m.z, ty: m.y, face: m.y + Math.PI,
+      h: 0, snaps: [], offset: Infinity, vx: 0, vz: 0, spd: 0, emote: null, last: performance.now(), body: null };
     group.position.set(m.x, 0, m.z);
     p.tag = nameTag(m.n);
     p.tag.position.y = HEIGHT + 0.32;
@@ -124,8 +157,13 @@ export function createMultiplayer({ scene }) {
       if (m.wing !== wing || m.id === myId) return;
       if (m.t === 's') {
         const p = peers.get(m.id) || addPeer(m);
-        p.tx = m.x; p.tz = m.z; p.ty = m.y; p.last = performance.now();
-        if (m.a !== p.anim) { p.anim = m.a; if (!p.emote) fadeTo(p, LOOP[m.a]); }
+        const now = performance.now();
+        p.last = now; p.ty = m.y;
+        // Zeitstempel des Absenders: gleichmäßige Abstände trotz schwankender Netzlaufzeit
+        const tm = m.tm || now;
+        p.offset = Math.min(p.offset + 0.02, now - tm);
+        p.snaps.push({ t: tm, x: m.x, z: m.z, h: m.h || 0 });
+        if (p.snaps.length > 30) p.snaps.shift();
       } else if (m.t === 'e') {
         const p = peers.get(m.id);
         const clip = EMOTES[m.k];
@@ -159,27 +197,66 @@ export function createMultiplayer({ scene }) {
     leave() { if (wing) { send({ t: 'hello', wing: '' }); wing = null; clearPeers(); } },
     emote(k) { if (EMOTES[k]) send({ t: 'e', k }); },
     // Eigene Position, ~10x pro Sekunde, und mindestens jede Sekunde als Lebenszeichen
-    sendState(x, z, yaw, speed) {
+    sendState(x, z, yaw, speed, h = 0) {
       if (!wing) return;
       const now = performance.now();
       const a = speed > 6 ? 2 : speed > 0.6 ? 1 : 0;
-      const key = `${x.toFixed(2)},${z.toFixed(2)},${yaw.toFixed(2)},${a}`;
-      if (now - lastSend < 100 || (key === lastSent && now - lastSend < 1000)) return;
+      const key = `${x.toFixed(2)},${z.toFixed(2)},${yaw.toFixed(2)},${a},${h.toFixed(2)}`;
+      if (now - lastSend < (h > 0 ? 50 : 100) || (key === lastSent && now - lastSend < 1000)) return;
       lastSend = now; lastSent = key;
-      send({ t: 's', x: +x.toFixed(2), z: +z.toFixed(2), y: +yaw.toFixed(3), a });
+      send({ t: 's', x: +x.toFixed(2), z: +z.toFixed(2), y: +yaw.toFixed(3), a, h: +h.toFixed(2), tm: Math.round(now) });
     },
     update(dt) {
+      if (dt <= 0) return;
       const now = performance.now();
       for (const p of [...peers.values()]) {
         if (now - p.last > 6000) { removePeer(p.id); continue; }
-        const k = Math.min(1, dt * 10);
-        p.x += (p.tx - p.x) * k;
-        p.z += (p.tz - p.z) * k;
-        let d = p.ty - p.yaw;
+        // Position: 150 ms in der Vergangenheit zwischen zwei Paketen linear interpolieren
+        const rt = now - p.offset - 150;
+        const sn = p.snaps;
+        let nx = p.x, nz = p.z, nh = 0, vx = 0, vz = 0;
+        if (sn.length) {
+          let i = sn.length - 1;
+          while (i > 0 && sn[i - 1].t > rt) i--;
+          const b2 = sn[i], a2 = sn[i - 1];
+          if (!a2 || rt >= b2.t) { nx = b2.x; nz = b2.z; nh = b2.h; }
+          else {
+            const f = Math.max(0, Math.min(1, (rt - a2.t) / Math.max(1, b2.t - a2.t)));
+            nx = a2.x + (b2.x - a2.x) * f; nz = a2.z + (b2.z - a2.z) * f; nh = a2.h + (b2.h - a2.h) * f;
+            // Geschwindigkeit dieses Abschnitts (unabhängig von der Bildrate)
+            const sec = Math.max(0.05, (b2.t - a2.t) / 1000);
+            if (sec < 0.5) { vx = (b2.x - a2.x) / sec; vz = (b2.z - a2.z) / sec; }
+          }
+          if (Math.hypot(nx - p.x, nz - p.z) > 6) { p.x = nx; p.z = nz; } // Sprung (Teleport): nicht hinlaufen
+        }
+        p.x = nx; p.z = nz;
+        const kv = Math.min(1, dt * 12);
+        p.vx += (vx - p.vx) * kv; p.vz += (vz - p.vz) * kv;
+        p.spd = Math.hypot(p.vx, p.vz);
+        p.h = nh;
+        p.group.position.set(p.x, nh, p.z);
+
+        // Richtung: beim Gehen in Laufrichtung (auch seitwärts/rückwärts), im Stand in Blickrichtung
+        const target = p.spd > 0.35 ? Math.atan2(p.vx, p.vz) : p.ty + Math.PI;
+        let d = target - p.face;
         d = Math.atan2(Math.sin(d), Math.cos(d));
-        p.yaw += d * Math.min(1, dt * 8);
-        p.group.position.set(p.x, 0, p.z);
-        if (p.body) p.body.rotation.y = p.yaw + Math.PI; // Modell schaut nach +Z, Blickrichtung ist -Z
+        p.face += d * Math.min(1, dt * 10);
+        if (p.body) p.body.rotation.y = p.face;
+
+        if (p.actions) {
+          // Gangart mit etwas Hysterese
+          let loop = p.loop;
+          if (p.spd < 0.2) loop = 'Idle';
+          else if (p.spd > 0.35 && loop === 'Idle') loop = 'Walking';
+          if (loop !== 'Idle') loop = p.spd > (loop === 'Running' ? 2.0 : 2.6) ? 'Running' : 'Walking';
+          if (p.emote && p.emote !== 'Jump' && p.spd > 0.5) { p.emote = null; p.current = null; }
+          if (loop !== p.loop || (!p.emote && !p.current)) { p.loop = loop; if (!p.emote) fadeTo(p, loop, loop === 'Idle' ? 0.3 : 0.2); }
+          // Füße am Boden: Abspieltempo = echte Geschwindigkeit / Geschwindigkeit der Animation
+          if (loop !== 'Idle') {
+            const act = p.actions[loop];
+            act.timeScale = Math.min(6, Math.max(0.3, p.spd / natural[loop]));
+          }
+        }
         p.mixer?.update(dt);
       }
     },

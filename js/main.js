@@ -75,7 +75,7 @@ const fontsReady = Promise.race([
 const state = {
   lang: 'de', seed: '1',
   world: null, article: null, history: [],
-  x: 0, z: 0, yaw: 0, pitch: 0,
+  x: 0, z: 0, yaw: 0, pitch: 0, h: 0, vy: 0,
   keys: {}, locked: false, busy: false,
   hover: null, room: null,
   touchMove: { x: 0, y: 0 },
@@ -295,6 +295,12 @@ document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   state.keys[e.code] = true;
   if (e.code === 'KeyM' && state.world) toggleBigMap();
+  if (e.code === 'Space' && state.world && !state.attract && !state.busy && state.h === 0
+      && $('detail').classList.contains('hidden') && $('bigmap').classList.contains('hidden')) {
+    e.preventDefault();
+    state.vy = 4.8;
+    mp.emote('jump');
+  }
   const emote = { Digit1: 'wave', Digit2: 'thumbs', Digit3: 'dance', Digit4: 'jump', Digit5: 'yes', Digit6: 'no' }[e.code];
   if (emote && state.world && !state.attract) mp.emote(emote);
   if (e.code === 'Escape') { closeDetail(); closeBigMap(); }
@@ -458,6 +464,16 @@ function collide() {
       }
     }
   }
+  // Andere Besucher sind fest: nicht durch sie hindurchlaufen (wer hoch genug springt, kommt darüber)
+  for (const p of mp.peers.values()) {
+    if (state.h - p.h > 1.5) continue;
+    const dx = state.x - p.x, dz = state.z - p.z;
+    const R = RADIUS + 0.35;
+    const d = Math.hypot(dx, dz);
+    if (d >= R) continue;
+    if (d > 1e-6) { state.x = p.x + (dx / d) * R; state.z = p.z + (dz / d) * R; }
+    else state.x += R;
+  }
 }
 
 let last = performance.now();
@@ -502,14 +518,20 @@ function frame(now) {
   state.vx = (state.vx || 0) + (tvx - (state.vx || 0)) * acc;
   state.vz = (state.vz || 0) + (tvz - (state.vz || 0)) * acc;
   const speedNow = Math.hypot(state.vx, state.vz);
-  if (speedNow > 0.01) {
+  // Springen: einfache Schwerkraft
+  if (state.h > 0 || state.vy > 0) {
+    state.vy -= 14 * dt;
+    state.h += state.vy * dt;
+    if (state.h <= 0) { state.h = 0; state.vy = 0; bob += 1.2; }
+  }
+  if (speedNow > 0.01 || mp.peers.size) {
     state.x += state.vx * dt;
     state.z += state.vz * dt;
     collide();
     bob += dt * speedNow * 1.9;
   }
   const bobAmp = Math.min(1, speedNow / 4.4) * 0.035;
-  camera.position.set(state.x, EYE + Math.sin(bob) * bobAmp, state.z);
+  camera.position.set(state.x, EYE + state.h + (state.h ? 0 : Math.sin(bob) * bobAmp), state.z);
   camera.rotation.set(state.pitch, state.yaw, Math.sin(bob * 0.5) * bobAmp * 0.15);
 
   // Durch ein Portal laufen
@@ -538,7 +560,7 @@ function frame(now) {
     $('crosshair').classList.toggle('on', !!hit);
   }
   state.world.update(dt, t);
-  if (!state.attract) mp.sendState(state.x, state.z, state.yaw, speedNow);
+  if (!state.attract) mp.sendState(state.x, state.z, state.yaw, speedNow, state.h);
   mp.update(dt);
   if (mp.count() !== shownPeople) updatePeople();
 
@@ -691,7 +713,7 @@ mini.style.pointerEvents = 'auto';
 mini.addEventListener('click', () => state.world && openBigMap());
 
 // Zum Debuggen in der Konsole
-window.__wikiseum = { state, camera, renderer, travel, interact, goBack, pick };
+window.__wikiseum = { state, camera, renderer, travel, interact, goBack, pick, mp };
 
 // ---------- Start ----------
 const BACKDROP = { de: 'Museum', en: 'Museum', fr: 'Musée', es: 'Museo', it: 'Museo', nl: 'Museum' };

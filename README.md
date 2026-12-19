@@ -35,6 +35,7 @@ Inhalte: Wikipedia (CC BY-SA 4.0), Bilder: Wikimedia Commons (jeweilige Lizenz, 
 
 Besucher im selben Flügel (gleicher Artikel, gleiche Sprache, gleicher Seed) sehen sich gegenseitig als animierte Figuren mit Namen. Den Namen stellt man auf der Startseite ein.
 
+- **Leertaste**: springen. Andere Besucher haben eine Hitbox, man läuft nicht durch sie hindurch.
 - Tasten **1–6**: winken, Daumen hoch, tanzen, springen, nicken, Kopf schütteln (die anderen sehen es).
 - Figur: „RobotExpressive“ von Tomás Laulhé (Quaternius), CC0 1.0, geladen aus dem three.js-Repository. Jeder Besucher bekommt eine eigene Farbe.
 - Server: `lib/hub.js` (WebSocket). Lokal läuft er in `server.js`, auf Vercel als Function `api/ws.js`.
