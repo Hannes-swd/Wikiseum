@@ -18,6 +18,32 @@ export async function searchTitles(lang, query) {
   return data[1] || [];
 }
 
+// Echte Artikel zu einer Eingabe: Titel, Kurzbeschreibung, kleines Bild.
+// Weiterleitungen werden aufgelöst, damit nur tatsächlich vorhandene Seiten erscheinen.
+const PAGE_PROPS = '&prop=pageimages|description&piprop=thumbnail&pithumbsize=96&pilimit=10&redirects=1';
+function toPages(data) {
+  const pages = (data.query?.pages || []).filter((p) => !p.missing && p.ns === 0);
+  pages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+  const seen = new Set();
+  return pages.filter((p) => !seen.has(p.title) && seen.add(p.title))
+    .map((p) => ({ title: p.title, desc: p.description || '', thumb: p.thumbnail?.source || '' }));
+}
+export async function searchPages(lang, query) {
+  const q = query.trim();
+  if (!q) return [];
+  const base = `${api(lang)}?action=query&format=json&formatversion=2&origin=*${PAGE_PROPS}`;
+  let pages = toPages(await getJson(`${base}&generator=prefixsearch&gpsnamespace=0&gpslimit=8&gpssearch=${encodeURIComponent(q)}`));
+  if (!pages.length) {
+    // Tippfehler: Volltextsuche als Ersatz
+    pages = toPages(await getJson(`${base}&generator=search&gsrnamespace=0&gsrlimit=6&gsrsearch=${encodeURIComponent(q)}`));
+  }
+  return pages.slice(0, 7);
+}
+export async function pageInfo(lang, title) {
+  const base = `${api(lang)}?action=query&format=json&formatversion=2&origin=*${PAGE_PROPS}`;
+  return toPages(await getJson(`${base}&titles=${encodeURIComponent(title)}`))[0] || null;
+}
+
 export async function randomTitle(lang) {
   const url = `${api(lang)}?action=query&format=json&origin=*&list=random&rnnamespace=0&rnlimit=1`;
   const data = await getJson(url);

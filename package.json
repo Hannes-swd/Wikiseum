@@ -5,8 +5,11 @@
   "scripts": {
     "start": "node server.js"
   },
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "dependencies": {
+    "@clerk/backend": "^3.41.0",
     "redis": "^4.7.0",
     "ws": "^8.18.0"
   }

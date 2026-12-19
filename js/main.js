@@ -5,11 +5,13 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { searchTitles, randomTitle, loadArticle, fetchThumbs } from './wiki.js';
+import { searchPages, loadArticle, fetchThumbs } from './wiki.js';
+import { attachSuggest } from './suggest.js';
 import { buildLayout, CELL } from './layout.js';
 import { buildWorld } from './world.js';
 import { createMultiplayer } from './multiplayer.js';
 import { initAccount } from './account.js';
+import { createGame } from './game.js';
 
 const hslCss = (c) => `hsl(${Math.round(c.h * 360)}, ${Math.round(c.s * 100)}%, ${Math.round(c.l * 100)}%)`;
 
@@ -86,7 +88,7 @@ const state = {
 // ---------- Startbildschirm & Suche ----------
 const searchInput = $('search');
 const sugList = $('suggestions');
-let sugTimer = null, sugIndex = -1, lastSug = [];
+
 
 let shownPeople = -1;
 function updatePeople() {
@@ -113,6 +115,7 @@ let account = null;
         ? 'Dein Name ist in deinem Konto gespeichert und auf jedem Gerät derselbe.'
         : 'So sehen dich die anderen Besucher. Ohne Anmeldung bist du Gast, dein Name bleibt in diesem Browser gespeichert.';
       btn.textContent = signedIn ? 'Abmelden' : 'Mit E-Mail anmelden';
+      setTimeout(() => game?.refreshAccount(), 0);
     },
   }).then((acc) => {
     if (!acc.available) return;
@@ -126,56 +129,38 @@ function readOptions() {
   state.lang = $('lang').value;
 }
 
-searchInput.addEventListener('input', () => {
-  clearTimeout(sugTimer);
-  sugTimer = setTimeout(async () => {
-    readOptions();
-    try {
-      lastSug = await searchTitles(state.lang, searchInput.value);
-    } catch { lastSug = []; }
-    sugIndex = -1;
-    renderSug();
-  }, 180);
+// Vorschläge: echte Wikipedia-Seiten mit Bild und Kurzbeschreibung; Auswahl öffnet den Flügel
+const mainSuggest = attachSuggest(searchInput, {
+  list: sugList,
+  getLang: () => $('lang').value,
+  onPick: (p) => enterMuseum(p.title),
 });
-searchInput.addEventListener('keydown', (e) => {
-  if (!lastSug.length) return;
-  if (e.key === 'ArrowDown') { sugIndex = (sugIndex + 1) % lastSug.length; renderSug(); e.preventDefault(); }
-  if (e.key === 'ArrowUp') { sugIndex = (sugIndex - 1 + lastSug.length) % lastSug.length; renderSug(); e.preventDefault(); }
-});
-function renderSug() {
-  sugList.innerHTML = '';
-  lastSug.forEach((t, i) => {
-    const li = document.createElement('li');
-    li.textContent = t;
-    if (i === sugIndex) li.className = 'active';
-    li.addEventListener('mousedown', (e) => { e.preventDefault(); enterMuseum(t); });
-    sugList.appendChild(li);
-  });
-}
 $('search-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   readOptions();
-  let t = sugIndex >= 0 ? lastSug[sugIndex] : searchInput.value.trim();
-  if (!t) return;
-  if (sugIndex < 0) {
-    try { const r = await searchTitles(state.lang, t); if (r.length) t = r[0]; } catch { /* direkt versuchen */ }
-  }
+  const q = searchInput.value.trim();
+  if (!q) return;
+  // ohne Auswahl: beste echte Seite nehmen
+  let t = q;
+  try { const r = await searchPages(state.lang, q); if (r.length) t = r[0].title; } catch { /* direkt versuchen */ }
   enterMuseum(t);
 });
-$('random').addEventListener('click', async () => {
-  readOptions();
-  try { enterMuseum(await randomTitle(state.lang)); } catch (err) { toast('Zufallsartikel nicht ladbar: ' + err.message); }
+// Spielmodi (Wettlauf, Tages-Speedrun)
+const game = createGame({
+  mp,
+  account: () => account,
+  getLang: () => $('lang').value,
+  setLang: (l) => { $('lang').value = l; state.lang = l; },
+  enter: (title) => enterMuseum(title),
+  showStart: () => showStart(),
+  releaseMouse: () => document.exitPointerLock?.(),
+  toast: (m) => toast(m),
 });
-document.querySelectorAll('.directory button[data-t]').forEach((b) => b.addEventListener('click', () => {
-  readOptions();
-  if (state.lang !== 'de') { searchInput.value = b.dataset.t; searchInput.dispatchEvent(new Event('input')); return; }
-  enterMuseum(b.dataset.t);
-}));
 
 function enterMuseum(title) {
   readOptions();
   state.history = [];
-  sugList.innerHTML = ''; lastSug = [];
+  mainSuggest.clear();
   travel(title, { push: false });
 }
 
@@ -191,6 +176,7 @@ function showStart() {
   if (typeof scheduleBackdrop === 'function' && state.world) setTimeout(scheduleBackdrop, 0);
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   state.attract = true;
+  game?.onShowStart();
   mp.leave();
   updatePeople();
   if (state.article) setCaption(state.article.displayTitle);
@@ -260,6 +246,7 @@ async function travel(title, opts = {}) {
     state.wasLocked = false;
     state.paused = false;
     updateLockUi();
+    game.arrive(article, { via: title, back: !!opts.back });
     if (!fromHash) {
       ignoreHash = true;
       location.hash = `${state.lang}/${encodeURIComponent(article.title)}`;
@@ -282,7 +269,7 @@ async function travel(title, opts = {}) {
 function goBack() {
   if (!state.history.length) return;
   const prev = state.history.pop();
-  travel(prev, { push: false, color: '#ff9a52' });
+  travel(prev, { push: false, color: '#ff9a52', back: true });
 }
 
 $('btn-mainmenu').addEventListener('click', () => { state.paused = false; updateLockUi(); showStart(); });
@@ -330,7 +317,7 @@ document.addEventListener('pointerlockchange', () => {
 // Pausenmenü: am Rechner immer, wenn die Maus frei ist (Esc), am Handy über den Menü-Knopf
 function pauseVisible() {
   const inMuseum = !$('hud').classList.contains('hidden') && !state.attract &&
-    $('detail').classList.contains('hidden') && $('bigmap').classList.contains('hidden');
+    $('detail').classList.contains('hidden') && $('bigmap').classList.contains('hidden') && $('result').classList.contains('hidden');
   return inMuseum && (isTouch ? !!state.paused : !state.locked);
 }
 function updateLockUi() {

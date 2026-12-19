@@ -144,16 +144,18 @@ export function createMultiplayer({ scene }) {
   }
   const clearPeers = () => { for (const id of [...peers.keys()]) removePeer(id); };
 
+  const raceHandlers = [], openHandlers = [];
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
   function hello() { if (wing) send({ t: 'hello', wing, name: me.name, color: me.color }); lastSent = ''; }
 
   function connect() {
     const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`;
     try { ws = new WebSocket(url); } catch { return; }
-    ws.addEventListener('open', () => { delay = 800; hello(); });
+    ws.addEventListener('open', () => { delay = 800; hello(); for (const f of openHandlers) f(); });
     ws.addEventListener('message', (e) => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'welcome') { myId = m.id; return; }
+      if (m.t.startsWith('r-')) { for (const f of raceHandlers) f(m); return; }
       if (m.wing !== wing || m.id === myId) return;
       if (m.t === 's') {
         const p = peers.get(m.id) || addPeer(m);
@@ -190,6 +192,12 @@ export function createMultiplayer({ scene }) {
 
   return {
     me, peers, modelReady,
+    // Wettlauf zu zweit
+    onRace(f) { raceHandlers.push(f); },
+    onOpen(f) { openHandlers.push(f); },
+    sendRaw(obj) { send(obj); },
+    connected: () => !!ws && ws.readyState === 1,
+    myId: () => myId,
     // Neuer Flügel (Artikel + Sprache + Seed)
     setWing(key) {
       if (key === wing) return;

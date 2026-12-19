@@ -26,6 +26,7 @@
       <div class="brand">Wikiseum</div>
       <p class="brand-sub">Ein Museum, das aus Wikipedia gebaut wird. Jeder Artikel ist ein Flügel, jeder Link ein Portal.</p>
 
+      <div id="view-home" class="view">
       <form id="search-form" autocomplete="off">
         <label for="search" class="ask">Welchen Flügel möchtest du betreten?</label>
         <div class="search-row">
@@ -35,13 +36,10 @@
         <ul id="suggestions"></ul>
       </form>
 
-      <nav class="directory" aria-label="Wegweiser">
-        <div class="dir-head">Wegweiser</div>
-        <button data-t="Eiffelturm"><span>Eiffelturm</span><i>→</i></button>
-        <button data-t="Schwarzes Loch"><span>Schwarzes Loch</span><i>→</i></button>
-        <button data-t="Römisches Reich"><span>Römisches Reich</span><i>→</i></button>
-        <button data-t="Hauskatze"><span>Hauskatze</span><i>→</i></button>
-        <button type="button" id="random"><span>Irgendein Flügel</span><i>→</i></button>
+      <nav class="directory modes" aria-label="Spielmodi">
+        <div class="dir-head">Spielmodi</div>
+        <button type="button" id="mode-race"><span>Wettlauf<small>Vom Start zum Ziel, nur über Portale. Allein oder zu zweit.</small></span><i>→</i></button>
+        <button type="button" id="mode-daily"><span>Tages-Speedrun<small id="daily-teaser">Heute für alle dieselbe Strecke, mit Bestenliste.</small></span><i>→</i></button>
       </nav>
 
       <section class="account" aria-label="Konto">
@@ -52,6 +50,67 @@
         <p id="acc-note" class="acc-note">So sehen dich die anderen Besucher. Ohne Anmeldung bist du Gast, dein Name bleibt in diesem Browser gespeichert.</p>
         <button id="btn-login" class="acc-login hidden" type="button">Mit E-Mail anmelden</button>
       </section>
+
+      </div>
+
+      <!-- Wettlauf -->
+      <div id="view-race" class="view mode-view hidden">
+        <button type="button" class="back-link" data-home>← Zurück</button>
+        <h2 class="mode-title">Wettlauf</h2>
+        <p class="mode-sub">Finde den Weg vom Start zum Ziel, nur über Portale und Links. Gezählt werden Zeit und Portale.</p>
+        <div class="route-fields">
+          <div class="field-wrap">
+            <label class="field">Start<input id="race-start" autocomplete="off" spellcheck="false" placeholder="z. B. Kaffee" /></label>
+            <ul id="race-start-sug" class="sug-list"></ul>
+            <div id="race-start-picked" class="picked"></div>
+          </div>
+          <div class="field-wrap">
+            <label class="field">Ziel<input id="race-target" autocomplete="off" spellcheck="false" placeholder="z. B. Mond" /></label>
+            <ul id="race-target-sug" class="sug-list"></ul>
+            <div id="race-target-picked" class="picked"></div>
+          </div>
+          <button type="button" id="race-random" class="link-btn">Zufällige Strecke</button>
+        </div>
+        <div class="seg" role="tablist">
+          <button type="button" class="on" data-seg="solo">Allein</button>
+          <button type="button" data-seg="duo">Zu zweit</button>
+        </div>
+        <div id="race-solo">
+          <button type="button" id="race-go" class="resume">Los</button>
+        </div>
+        <div id="race-duo" class="hidden">
+          <p id="duo-note" class="acc-note">Zu zweit braucht ihr beide ein Konto. Einer erstellt einen Raum, der andere tritt mit dem Code bei.</p>
+          <button type="button" id="duo-create" class="resume">Raum erstellen</button>
+          <div class="or"><span>oder</span></div>
+          <div class="search-row code-row">
+            <input id="duo-code" maxlength="6" autocomplete="off" spellcheck="false" placeholder="Code" />
+            <button type="button" id="duo-join">Beitreten</button>
+          </div>
+        </div>
+        <div id="duo-lobby" class="lobby hidden">
+          <div class="dir-head acc-head"><span>Raum</span><span id="lobby-code" class="lobby-code"></span></div>
+          <div id="lobby-route" class="lobby-route"></div>
+          <ul id="lobby-players" class="lobby-players"></ul>
+          <p id="lobby-note" class="acc-note"></p>
+          <button type="button" id="lobby-go" class="resume" disabled>Los</button>
+          <button type="button" id="lobby-leave" class="link-btn">Raum verlassen</button>
+        </div>
+      </div>
+
+      <!-- Tages-Speedrun -->
+      <div id="view-daily" class="view mode-view hidden">
+        <button type="button" class="back-link" data-home>← Zurück</button>
+        <h2 class="mode-title">Tages-Speedrun</h2>
+        <p id="daily-date" class="mode-sub"></p>
+        <div class="route-show"><span id="daily-start">…</span><i>→</i><span id="daily-target">…</span></div>
+        <button type="button" id="daily-go" class="resume">Starten</button>
+        <p id="daily-note" class="acc-note"></p>
+        <div class="dir-head board-head">Bestenliste heute</div>
+        <table class="board">
+          <thead><tr><th>#</th><th>Name</th><th>Portale</th><th>Zeit</th></tr></thead>
+          <tbody id="daily-board"></tbody>
+        </table>
+      </div>
 
       <div class="start-foot">
         <div class="settings">
@@ -83,9 +142,38 @@
   <div id="hud" class="hidden">
     <canvas id="minimap" width="220" height="220" title="Karte (M)"></canvas>
     <div id="crosshair"></div>
+    <div id="race-hud" class="hidden">
+      <div class="rh-label">Ziel</div>
+      <div id="rh-target" class="rh-target"></div>
+      <div class="rh-stats"><span id="rh-time">0:00.0</span><span id="rh-portals">0 Portale</span></div>
+      <div id="rh-opp" class="rh-opp"></div>
+    </div>
     <button id="btn-menu" class="hidden" aria-label="Menü">Menü</button>
     <div id="joystick" class="hidden"><div id="stick"></div></div>
   </div>
+
+  <div id="countdown" class="hidden"></div>
+
+  <!-- Ergebnis eines Laufs -->
+  <section id="result" class="hidden">
+    <aside class="start-panel result-panel">
+      <div id="res-kicker" class="pause-kicker">Im Ziel</div>
+      <div id="res-title" class="pause-title"></div>
+      <div class="res-stats">
+        <div><span id="res-time"></span><small>Zeit</small></div>
+        <div><span id="res-portals"></span><small>Portale</small></div>
+      </div>
+      <p id="res-note" class="acc-note"></p>
+      <div id="res-board-wrap" class="hidden">
+        <div class="dir-head board-head">Bestenliste heute</div>
+        <table class="board"><thead><tr><th>#</th><th>Name</th><th>Portale</th><th>Zeit</th></tr></thead><tbody id="res-board"></tbody></table>
+      </div>
+      <div class="dir-head board-head">Dein Weg</div>
+      <ol id="res-path" class="res-path"></ol>
+      <button type="button" id="res-stay" class="resume">Weiter erkunden</button>
+      <nav class="directory pause-nav"><button type="button" id="res-menu"><span>Hauptmenü</span><i>→</i></button></nav>
+    </aside>
+  </section>
 
   <!-- Pausenmenü (Esc) -->
   <section id="pause" class="hidden">

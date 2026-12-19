@@ -1,0 +1,425 @@
+// Spielmodi: Wettlauf (allein oder zu zweit) und Tages-Speedrun mit Bestenliste.
+// Ein Lauf beginnt mit der Ankunft im Start-Artikel und endet mit der Ankunft im Ziel.
+import { searchPages, randomTitle, loadArticle, pageInfo } from './wiki.js';
+import { attachSuggest, pageRow } from './suggest.js';
+
+const $ = (id) => document.getElementById(id);
+
+export function fmtTime(ms) {
+  const s = Math.max(0, ms) / 1000;
+  const m = Math.floor(s / 60);
+  const rest = s - m * 60;
+  return `${m}:${rest < 10 ? '0' : ''}${rest.toFixed(1)}`;
+}
+const plural = (n) => `${n} ${n === 1 ? 'Portal' : 'Portale'}`;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/**
+ * @param {object} o
+ * @param {object} o.mp              Mehrspieler (Raumnachrichten)
+ * @param {() => object|null} o.account  Konto (signedIn, getToken, signIn)
+ * @param {() => string} o.getLang
+ * @param {(lang: string) => void} o.setLang
+ * @param {(title: string) => void} o.enter   Museum mit diesem Artikel betreten
+ * @param {() => void} o.showStart
+ * @param {() => void} o.releaseMouse
+ * @param {(msg: string) => void} o.toast
+ */
+export function createGame({ mp, account, getLang, setLang, enter, showStart, releaseMouse, toast }) {
+  let run = null;   // laufender Lauf
+  let room = null;  // Raum für den Wettlauf zu zweit
+  let timer = 0;
+
+  // ---------- Ansichten im Startmenü ----------
+  function showView(name) {
+    for (const v of ['home', 'race', 'daily']) $(`view-${v}`).classList.toggle('hidden', v !== name);
+    $('start').querySelector('.start-panel').scrollTop = 0;
+    if (name === 'daily') loadDaily();
+  }
+  document.querySelectorAll('[data-home]').forEach((b) => b.addEventListener('click', () => { leaveRoom(); showView('home'); }));
+  $('mode-race').addEventListener('click', () => { showView('race'); updateDuoNote(); });
+  $('mode-daily').addEventListener('click', () => showView('daily'));
+
+  // ---------- Wettlauf: Eingabe ----------
+  // Gewählte echte Seite unter dem Feld zeigen
+  const picked = { 'race-start': null, 'race-target': null };
+  function showPicked(id, page) {
+    picked[id] = page;
+    const box = $(`${id}-picked`);
+    box.classList.remove('wrong');
+    box.innerHTML = page ? pageRow(page) : '';
+  }
+  function showMissing(id, q) {
+    picked[id] = null;
+    const box = $(`${id}-picked`);
+    box.classList.add('wrong');
+    box.innerHTML = `<div class="page-row"><span class="ph">?</span><span class="pr-text"><b>Keine Wikipedia-Seite „${esc(q)}“</b><small>Wähle einen der Vorschläge.</small></span></div>`;
+  }
+  for (const id of ['race-start', 'race-target']) {
+    attachSuggest($(id), { list: $(`${id}-sug`), getLang, onPick: (p) => showPicked(id, p) });
+    $(id).addEventListener('input', () => { if (picked[id]?.title !== $(id).value) showPicked(id, null); });
+    // ohne Auswahl verlassen: passende Seite suchen und anzeigen
+    $(id).addEventListener('change', async () => {
+      const q = $(id).value.trim();
+      if (!q || picked[id]?.title === q) return;
+      const r = await searchPages(getLang(), q).catch(() => []);
+      if ($(id).value.trim() !== q) return;
+      const exact = r.find((p) => p.title.toLowerCase() === q.toLowerCase()) || r[0];
+      if (exact) { $(id).value = exact.title; showPicked(id, exact); } else showMissing(id, q);
+    });
+  }
+  $('race-random').addEventListener('click', async () => {
+    try {
+      const lang = getLang();
+      const [a, b] = await Promise.all([randomTitle(lang), randomTitle(lang)]);
+      $('race-start').value = a; $('race-target').value = b;
+      const [pa, pb] = await Promise.all([pageInfo(lang, a), pageInfo(lang, b)]);
+      showPicked('race-start', pa || { title: a, desc: '', thumb: '' });
+      showPicked('race-target', pb || { title: b, desc: '', thumb: '' });
+    } catch { toast('Keine zufällige Strecke gefunden.'); }
+  });
+  let seg = 'solo';
+  document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
+    seg = b.dataset.seg;
+    document.querySelectorAll('.seg button').forEach((x) => x.classList.toggle('on', x === b));
+    $('race-solo').classList.toggle('hidden', seg !== 'solo');
+    $('race-duo').classList.toggle('hidden', seg !== 'duo' || !!room);
+    updateDuoNote();
+  }));
+
+  // Start und Ziel auf echte Artikel auflösen (Weiterleitungen, Schreibweise)
+  async function resolveRoute(lang) {
+    const s = $('race-start').value.trim(), t = $('race-target').value.trim();
+    if (!s || !t) { toast('Bitte Start und Ziel eingeben.'); return null; }
+    const pick = async (id, q) => {
+      if (picked[id]?.title === q) return (await loadArticle(lang, q)).title;
+      const r = await searchPages(lang, q).catch(() => []);
+      const best = r.find((p) => p.title.toLowerCase() === q.toLowerCase()) || r[0];
+      if (!best) { showMissing(id, q); throw new Error(`„${q}“ ist keine Wikipedia-Seite.`); }
+      showPicked(id, best);
+      return (await loadArticle(lang, best.title)).title;
+    };
+    try {
+      const [start, target] = await Promise.all([pick('race-start', s), pick('race-target', t)]);
+      if (start === target) { toast('Start und Ziel sind derselbe Artikel.'); return null; }
+      $('race-start').value = start; $('race-target').value = target;
+      return { start, target, lang };
+    } catch (e) { toast(e.message); return null; }
+  }
+
+  $('race-go').addEventListener('click', async () => {
+    const route = await resolveRoute(getLang());
+    if (route) begin({ mode: 'solo', ...route });
+  });
+
+  // ---------- Wettlauf zu zweit ----------
+  const signedIn = () => !!account()?.signedIn?.();
+  function updateDuoNote() {
+    const ok = signedIn();
+    $('duo-note').textContent = ok
+      ? 'Einer erstellt einen Raum, der andere tritt mit dem Code bei. Ihr braucht beide ein Konto.'
+      : 'Zu zweit braucht ihr beide ein Konto. Melde dich zuerst an.';
+    $('duo-create').textContent = ok ? 'Raum erstellen' : 'Anmelden';
+  }
+  async function needLogin() {
+    if (signedIn()) return false;
+    const acc = account();
+    if (acc?.signIn) acc.signIn(); else toast('Anmeldung ist gerade nicht verfügbar.');
+    return true;
+  }
+  const newCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
+
+  $('duo-create').addEventListener('click', async () => {
+    if (await needLogin()) return;
+    const route = await resolveRoute(getLang());
+    if (!route) return;
+    joinRoom(newCode(), { host: true, route });
+  });
+  $('duo-join').addEventListener('click', async () => {
+    if (await needLogin()) return;
+    const code = $('duo-code').value.trim().toUpperCase();
+    if (code.length < 4) { toast('Bitte den Code eingeben.'); return; }
+    joinRoom(code, { host: false, route: null });
+  });
+  $('duo-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('duo-join').click(); });
+  $('lobby-leave').addEventListener('click', () => { leaveRoom(); renderLobby(); });
+  $('lobby-go').addEventListener('click', () => {
+    if (!room?.host || !room.others.size) return;
+    const d = { ...room.route };
+    mp.sendRaw({ t: 'r-msg', k: 'start', d });
+    countdownThen(() => begin({ mode: 'duo', ...d }));
+  });
+
+  async function joinRoom(code, { host, route }) {
+    const token = await account()?.getToken?.();
+    if (!token) { toast('Bitte zuerst anmelden.'); return; }
+    if (!mp.connected()) { toast('Keine Verbindung zum Server. Gleich noch einmal versuchen.'); return; }
+    room = { code, host, route, others: new Map(), joined: false };
+    mp.sendRaw({ t: 'r-join', code, token, name: mp.me.name });
+    renderLobby();
+  }
+  function leaveRoom() {
+    if (!room) return;
+    mp.sendRaw({ t: 'r-leave' });
+    room = null;
+  }
+  function renderLobby() {
+    const inRoom = !!room;
+    $('duo-lobby').classList.toggle('hidden', !inRoom);
+    $('race-duo').classList.toggle('hidden', inRoom || seg !== 'duo');
+    $('race-solo').classList.toggle('hidden', inRoom || seg !== 'solo');
+    document.querySelector('.seg').classList.toggle('hidden', inRoom);
+    document.querySelector('.route-fields').classList.toggle('hidden', inRoom);
+    if (!inRoom) return;
+    $('lobby-code').textContent = room.code;
+    $('lobby-route').textContent = room.route ? `${room.route.start} → ${room.route.target}` : 'Warte auf die Strecke …';
+    const players = [`<li>${esc(mp.me.name)} <small>du${room.host ? ', Gastgeber' : ''}</small></li>`]
+      .concat([...room.others.values()].map((o) => `<li>${esc(o.name)} <small>${o.host ? 'Gastgeber' : 'dabei'}</small></li>`));
+    $('lobby-players').innerHTML = players.join('');
+    const n = room.others.size;
+    $('lobby-note').textContent = !room.joined ? 'Verbinde …'
+      : room.host ? (n ? 'Alle da. Du startest den Lauf.' : `Gib deinem Mitspieler den Code ${room.code}.`)
+        : (room.route ? 'Der Gastgeber startet den Lauf.' : 'Warte auf den Gastgeber …');
+    $('lobby-go').classList.toggle('hidden', !room.host);
+    $('lobby-go').disabled = !n;
+  }
+  const sendInfo = () => room?.host && mp.sendRaw({ t: 'r-msg', k: 'info', d: { ...room.route, host: true } });
+
+  mp.onOpen(async () => {
+    // nach einem Verbindungsabbruch wieder in den Raum
+    if (!room) return;
+    const token = await account()?.getToken?.();
+    if (token) mp.sendRaw({ t: 'r-join', code: room.code, token, name: mp.me.name });
+  });
+  mp.onRace((m) => {
+    if (m.t === 'r-err') { toast(m.error); room = null; renderLobby(); return; }
+    if (!room) return;
+    if (m.t === 'r-ok') { room.joined = true; room.myId = m.id; renderLobby(); sendInfo(); return; }
+    if (m.race !== room.code) return;
+    if (m.t === 'r-hi') {
+      if (!room.others.has(m.id)) room.others.set(m.id, { name: m.name, host: false });
+      sendInfo();
+      // als Gast: sich dem Gastgeber vorstellen
+      if (!room.host) mp.sendRaw({ t: 'r-msg', k: 'ready', d: {} });
+      renderLobby();
+    } else if (m.t === 'r-bye') {
+      const o = room.others.get(m.id);
+      room.others.delete(m.id);
+      if (o && run?.mode === 'duo') { run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: o.name, left: true }); renderOpp(); }
+      renderLobby();
+    } else if (m.t === 'r-msg') {
+      const o = room.others.get(m.id) || { name: m.name };
+      room.others.set(m.id, { ...o, name: m.name, host: o.host || (m.k === 'info' && m.d.host) });
+      if (m.k === 'info' && !room.host) {
+        room.route = { start: String(m.d.start || ''), target: String(m.d.target || ''), lang: String(m.d.lang || 'de') };
+      } else if (m.k === 'start' && !room.host && !run) {
+        const d = { start: String(m.d.start), target: String(m.d.target), lang: String(m.d.lang || 'de') };
+        room.route = d;
+        countdownThen(() => begin({ mode: 'duo', ...d }));
+      } else if (m.k === 'prog' && run?.mode === 'duo') {
+        run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, at: String(m.d.at || ''), portals: m.d.portals | 0 });
+        renderOpp();
+      } else if (m.k === 'done' && run?.mode === 'duo') {
+        run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, done: true, ms: +m.d.ms || 0, portals: m.d.portals | 0 });
+        renderOpp();
+      } else if (m.k === 'leave' && run?.mode === 'duo') {
+        run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, left: true });
+        renderOpp();
+      } else if (m.k === 'done' && lastResult?.mode === 'duo') {
+        lastResult.opp.set(m.id, { name: m.name, done: true, ms: +m.d.ms || 0, portals: m.d.portals | 0 });
+        renderDuoResult();
+      }
+      renderLobby();
+    }
+  });
+
+  function countdownThen(fn) {
+    const el = $('countdown');
+    let n = 3;
+    el.textContent = n; el.classList.remove('hidden');
+    const iv = setInterval(() => {
+      n--;
+      if (n > 0) { el.textContent = n; return; }
+      clearInterval(iv);
+      el.textContent = 'Los';
+      setTimeout(() => el.classList.add('hidden'), 500);
+      fn();
+    }, 1000);
+  }
+
+  // ---------- Tages-Speedrun ----------
+  let daily = null;
+  const dailyLang = () => (getLang() === 'de' ? 'de' : 'en');
+  async function loadDaily() {
+    $('daily-note').textContent = '';
+    try {
+      const token = signedIn() ? await account().getToken() : null;
+      const r = await fetch(`/api/game?a=daily&lang=${dailyLang()}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      daily = await r.json();
+      if (!r.ok) throw new Error(daily.error || 'Fehler');
+      const d = new Date(`${daily.date}T12:00:00`);
+      $('daily-date').textContent = `${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}. Alle laufen heute dieselbe Strecke. Gewertet wird deine beste Zeit.`;
+      $('daily-start').textContent = daily.start;
+      $('daily-target').textContent = daily.target;
+      $('daily-teaser').textContent = `Heute: ${daily.start} → ${daily.target}`;
+      renderBoard($('daily-board'), daily.board, daily.mine);
+      $('daily-go').textContent = signedIn() ? 'Starten' : 'Anmelden und starten';
+      $('daily-note').textContent = daily.mine ? `Deine Bestzeit heute: ${fmtTime(daily.mine.ms)} mit ${plural(daily.mine.portals)}.` : '';
+    } catch (e) {
+      $('daily-note').textContent = 'Der Tages-Speedrun ist gerade nicht erreichbar.';
+    }
+  }
+  function renderBoard(tbody, list, mine) {
+    if (!list?.length) { tbody.innerHTML = '<tr class="empty"><td colspan="4">Noch niemand im Ziel. Sei die oder der Erste.</td></tr>'; return; }
+    let marked = false;
+    tbody.innerHTML = list.slice(0, 50).map((e, i) => {
+      const me = !marked && mine && e.ms === mine.ms && e.portals === mine.portals && e.name === mp.me.name;
+      if (me) marked = true;
+      return `<tr${me ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(e.name)}</td><td>${e.portals}</td><td>${fmtTime(e.ms)}</td></tr>`;
+    }).join('');
+  }
+  $('daily-go').addEventListener('click', async () => {
+    if (await needLogin()) return;
+    if (!daily) await loadDaily();
+    if (!daily?.start) return;
+    if (getLang() !== daily.lang) setLang(daily.lang);
+    begin({ mode: 'daily', start: daily.start, target: daily.target, lang: daily.lang });
+  });
+
+  // ---------- Lauf ----------
+  function begin(r) {
+    if (getLang() !== r.lang) setLang(r.lang);
+    run = { ...r, steps: [], path: [], t0: 0, started: false, opp: new Map() };
+    $('rh-target').textContent = r.target;
+    $('rh-time').textContent = '0:00.0';
+    $('rh-portals').textContent = plural(0);
+    $('rh-opp').textContent = '';
+    $('race-hud').classList.remove('hidden');
+    $('result').classList.add('hidden');
+    enter(r.start);
+  }
+  function tick() {
+    if (!run?.started) return;
+    $('rh-time').textContent = fmtTime(performance.now() - run.t0);
+  }
+  function renderOpp() {
+    if (!run || run.mode !== 'duo') return;
+    $('rh-opp').innerHTML = [...run.opp.values()].map((o) => {
+      if (o.done) return `<b>${esc(o.name)}</b> ist im Ziel: ${fmtTime(o.ms)}, ${plural(o.portals)}`;
+      if (o.left) return `${esc(o.name)} hat aufgegeben`;
+      return `${esc(o.name)}: ${plural(o.portals || 0)}${o.at ? `, bei „${esc(o.at)}“` : ''}`;
+    }).join('<br>');
+  }
+
+  // Ankunft in einem Flügel (von main.js nach jeder Reise gemeldet)
+  async function arrive(article, { via, back }) {
+    if (!run) return;
+    if (!run.started) {
+      if (article.title !== run.start) return;
+      run.started = true;
+      run.path.push({ title: article.displayTitle });
+      if (run.mode === 'daily') {
+        try {
+          const token = await account().getToken();
+          const r = await fetch('/api/game?a=start', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ lang: run.lang }) });
+          const d = await r.json();
+          if (!r.ok) throw new Error(d.error);
+          run.runId = d.runId;
+        } catch (e) { toast(`Lauf wird nicht gewertet: ${e.message || 'Server nicht erreichbar'}`); run.offline = true; }
+      }
+      run.t0 = performance.now();
+      clearInterval(timer);
+      timer = setInterval(tick, 100);
+      return;
+    }
+    run.steps.push({ via, back: !!back });
+    run.path.push({ title: article.displayTitle, back: !!back });
+    const portals = run.steps.length;
+    $('rh-portals').textContent = plural(portals);
+    if (run.mode === 'duo') mp.sendRaw({ t: 'r-msg', k: 'prog', d: { at: article.displayTitle, portals } });
+    if (article.title === run.target) finish();
+  }
+
+  let lastResult = null;
+  async function finish() {
+    const r = run;
+    run = null;
+    clearInterval(timer);
+    const ms = performance.now() - r.t0;
+    const portals = r.steps.length;
+    $('race-hud').classList.add('hidden');
+    releaseMouse();
+    lastResult = { ...r, ms, portals };
+    $('res-kicker').textContent = r.mode === 'daily' ? 'Tages-Speedrun' : r.mode === 'duo' ? 'Wettlauf zu zweit' : 'Wettlauf';
+    $('res-title').textContent = `${r.start} → ${r.target}`;
+    $('res-time').textContent = fmtTime(ms);
+    $('res-portals').textContent = portals;
+    $('res-note').textContent = '';
+    $('res-board-wrap').classList.add('hidden');
+    $('res-path').innerHTML = r.path.map((p) => `<li${p.back ? ' class="back"' : ''}>${esc(p.title)}${p.back ? ' (zurück)' : ''}</li>`).join('');
+    $('result').classList.remove('hidden');
+
+    if (r.mode === 'duo') {
+      mp.sendRaw({ t: 'r-msg', k: 'done', d: { ms: Math.round(ms), portals } });
+      renderDuoResult();
+    }
+    if (r.mode === 'daily' && r.runId && !r.offline) {
+      $('res-note').textContent = 'Weg wird geprüft …';
+      try {
+        const token = await account().getToken();
+        const res = await fetch('/api/game?a=finish', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ runId: r.runId, steps: r.steps, name: mp.me.name }),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error);
+        $('res-time').textContent = fmtTime(d.ms);
+        $('res-note').textContent = d.better
+          ? `Neue Bestzeit für heute. Platz ${d.rank} von ${d.board.length}.`
+          : `Deine Bestzeit bleibt ${fmtTime(d.best.ms)} mit ${plural(d.best.portals)}. Platz ${d.rank} von ${d.board.length}.`;
+        renderBoard($('res-board'), d.board, d.best);
+        $('res-board-wrap').classList.remove('hidden');
+      } catch (e) { $('res-note').textContent = e.message || 'Der Server hat den Lauf nicht angenommen.'; }
+    } else if (r.mode === 'daily') {
+      $('res-note').textContent = 'Dieser Lauf wurde nicht gewertet.';
+    }
+  }
+  function renderDuoResult() {
+    if (!lastResult || lastResult.mode !== 'duo') return;
+    const rows = [{ name: mp.me.name, ms: lastResult.ms, portals: lastResult.portals, me: true }]
+      .concat([...lastResult.opp.values()].filter((o) => o.done).map((o) => ({ name: o.name, ms: o.ms, portals: o.portals })))
+      .sort((a, b) => a.ms - b.ms);
+    const waiting = [...lastResult.opp.values()].filter((o) => !o.done && !o.left).map((o) => o.name);
+    $('res-note').textContent = rows[0].me
+      ? (waiting.length ? `Du bist als Erstes im Ziel. ${waiting.join(', ')} läuft noch.` : 'Du hast gewonnen.')
+      : `${rows[0].name} war schneller.`;
+    $('res-board').innerHTML = rows.map((e, i) => `<tr${e.me ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(e.name)}</td><td>${e.portals}</td><td>${fmtTime(e.ms)}</td></tr>`).join('');
+    $('res-board-wrap').querySelector('.board-head').textContent = 'Ergebnis';
+    $('res-board-wrap').classList.remove('hidden');
+  }
+
+  $('res-stay').addEventListener('click', () => { $('result').classList.add('hidden'); });
+  $('res-menu').addEventListener('click', () => { $('result').classList.add('hidden'); showStart(); });
+
+  function abort() {
+    if (run?.mode === 'duo') mp.sendRaw({ t: 'r-msg', k: 'leave', d: {} });
+    run = null;
+    clearInterval(timer);
+    $('race-hud').classList.add('hidden');
+  }
+
+  return {
+    arrive,
+    abort,
+    running: () => !!run,
+    resultOpen: () => !$('result').classList.contains('hidden'),
+    // beim Zurückkehren ins Startmenü: Ansicht passend halten
+    onShowStart() {
+      abort();
+      $('result').classList.add('hidden');
+      if (room) renderLobby();
+      if (!$('view-daily').classList.contains('hidden')) loadDaily();
+    },
+    refreshAccount() { updateDuoNote(); if (!$('view-daily').classList.contains('hidden')) loadDaily(); },
+  };
+}

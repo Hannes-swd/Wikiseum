@@ -22,6 +22,9 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/api/config') return configHandler(req, res);
+  if (p === '/api/game') return import('./api/game.js').then((m) => m.default(req, res));
+  // keine versteckten Dateien (.env.local) und keinen Server-Code ausliefern
+  if (/\/\.|^\/(node_modules|lib|api)\//.test(p)) { res.writeHead(404); return res.end('Nicht gefunden'); }
   if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(ROOT, p));
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }

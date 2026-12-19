@@ -61,6 +61,8 @@ export async function initAccount({ getName, setName, onChange }) {
   return {
     available: true,
     signedIn: () => !!clerk.user,
+    // kurzlebiges Sitzungs-Token für den Server (Bestenliste, Wettlauf zu zweit)
+    getToken: () => clerk.session?.getToken() ?? Promise.resolve(null),
     signIn: () => clerk.openSignIn({}),
     signOut: () => clerk.signOut(),
     // Name im Konto speichern (nur wenn angemeldet)

@@ -40,3 +40,11 @@ Besucher im selben Flügel (gleicher Artikel, gleiche Sprache) sehen sich gegens
 - Figur: „RobotExpressive“ von Tomás Laulhé (Quaternius), CC0 1.0, geladen aus dem three.js-Repository. Jeder Besucher bekommt eine eigene Farbe.
 - Server: `lib/hub.js` (WebSocket). Lokal läuft er in `server.js`, auf Vercel als Function `api/ws.js`.
 - Auf Vercel laufen mehrere Instanzen. Damit sich alle sicher sehen, eine Redis-Datenbank aus dem Vercel Marketplace verbinden (setzt `REDIS_URL`). Ohne Redis sehen sich nur Besucher, die auf derselben Instanz gelandet sind.
+
+## Spielmodi
+
+- **Wettlauf:** Start und Ziel eingeben, dann nur über Portale und Links zum Ziel. Gezählt werden Zeit und Portale (auch das Zurück-Portal zählt als Schritt).
+  - **Allein:** ohne Konto.
+  - **Zu zweit:** beide angemeldet. Einer erstellt einen Raum, der andere tritt mit dem 5-stelligen Code bei. Der Gastgeber startet, beide sehen den Fortschritt des anderen.
+- **Tages-Speedrun:** jeden Tag (deutsche Zeit) eine Strecke für alle, aus [lib/daily.js](lib/daily.js). Nur angemeldet. Der Server misst die Zeit, prüft jeden Schritt bei Wikipedia ([lib/wikicheck.js](lib/wikicheck.js)) und trägt die beste Zeit pro Person in die Bestenliste ein ([api/game.js](api/game.js)). Sortiert wird nach Zeit, bei Gleichstand nach Portalen.
+- Die Bestenliste braucht Redis (`REDIS_URL`) für dauerhafte Speicherung. Ohne Redis liegt sie nur im Arbeitsspeicher (lokal zum Testen).
