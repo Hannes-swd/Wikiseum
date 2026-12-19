@@ -12,6 +12,7 @@ import { buildWorld } from './world.js';
 import { createMultiplayer } from './multiplayer.js';
 import { initAccount } from './account.js';
 import { createGame } from './game.js';
+import { t as tr, getLang as uiLang, setLang as setUiLang, applyStatic, onLangChange, LANGS } from './i18n.js';
 
 const hslCss = (c) => `hsl(${Math.round(c.h * 360)}, ${Math.round(c.s * 100)}%, ${Math.round(c.l * 100)}%)`;
 
@@ -94,11 +95,18 @@ let shownPeople = -1;
 function updatePeople() {
   shownPeople = mp.count();
   const el = $('where-people');
-  el.textContent = shownPeople === 0 ? '' : shownPeople === 1 ? '1 weiterer Besucher in diesem Flügel' : `${shownPeople} weitere Besucher in diesem Flügel`;
+  el.textContent = shownPeople === 0 ? '' : shownPeople === 1 ? tr('people1') : tr('peopleN', { n: shownPeople });
 }
 // Name: auf der Startseite und im Pausenmenü, beide Felder bleiben gleich
 // Konto: als Gast nur ein Name im Browser; angemeldet wird der Name im Konto gespeichert
 let account = null;
+let accInfo = { signedIn: false };
+function renderAccount() {
+  const { signedIn, email } = accInfo;
+  $('acc-status').textContent = signedIn ? email || tr('signedIn') : tr('guest');
+  $('acc-note').textContent = signedIn ? tr('accNoteUser') : tr('accNoteGuest');
+  $('btn-login').textContent = signedIn ? tr('logout') : tr('login');
+}
 {
   const el = $('name');
   el.value = mp.me.name;
@@ -109,12 +117,9 @@ let account = null;
   initAccount({
     getName: () => mp.me.name,
     setName: (n) => { mp.setName(n); el.value = mp.me.name; },
-    onChange: ({ signedIn, email }) => {
-      $('acc-status').textContent = signedIn ? email || 'Angemeldet' : 'Gast';
-      $('acc-note').textContent = signedIn
-        ? 'Dein Name ist in deinem Konto gespeichert und auf jedem Gerät derselbe.'
-        : 'So sehen dich die anderen Besucher. Ohne Anmeldung bist du Gast, dein Name bleibt in diesem Browser gespeichert.';
-      btn.textContent = signedIn ? 'Abmelden' : 'Mit E-Mail anmelden';
+    onChange: (info) => {
+      accInfo = info;
+      renderAccount();
       setTimeout(() => game?.refreshAccount(), 0);
     },
   }).then((acc) => {
@@ -145,20 +150,38 @@ $('search-form').addEventListener('submit', async (e) => {
   try { const r = await searchPages(state.lang, q); if (r.length) t = r[0].title; } catch { /* direkt versuchen */ }
   enterMuseum(t);
 });
+// ---------- Sprache ----------
+// Die Auswahl unten im Startmenü stellt Wikipedia und Oberfläche zugleich um.
+$('lang').value = uiLang();
+state.lang = uiLang();
+applyStatic();
+renderAccount();
+$('lang').addEventListener('change', () => setUiLang($('lang').value));
+onLangChange((lang) => {
+  if (state.attract || !state.article) state.lang = lang;
+  renderAccount();
+  updatePeople();
+  updateLockUi();
+  account?.setLanguage?.(lang);
+  game.refreshLang();
+  if (state.article && state.attract) setCaption(state.article.displayTitle);
+  // Hintergrund sofort in der neuen Sprache zeigen
+  if (state.attract && typeof switchBackdropNow === 'function') switchBackdropNow();
+});
+
 // Spielmodi (Wettlauf, Tages-Speedrun)
 const game = createGame({
   mp,
   account: () => account,
   getLang: () => $('lang').value,
-  setLang: (l) => { $('lang').value = l; state.lang = l; },
-  enter: (title) => enterMuseum(title),
+  enter: (title, lang) => enterMuseum(title, lang),
   showStart: () => showStart(),
   releaseMouse: () => document.exitPointerLock?.(),
   toast: (m) => toast(m),
 });
 
-function enterMuseum(title) {
-  readOptions();
+function enterMuseum(title, lang) {
+  if (lang) state.lang = lang; else readOptions();
   state.history = [];
   mainSuggest.clear();
   travel(title, { push: false });
@@ -167,7 +190,7 @@ function enterMuseum(title) {
 // Schild unten rechts im Startmenü: welcher Flügel gerade im Hintergrund zu sehen ist
 function setCaption(title) {
   const el = $('start-caption');
-  el.innerHTML = '<span class="cap-kicker">Im Hintergrund</span><span class="cap-title"></span>';
+  el.innerHTML = `<span class="cap-kicker">${tr('inBackground')}</span><span class="cap-title"></span>`;
   el.querySelector('.cap-title').textContent = title;
 }
 
@@ -205,7 +228,7 @@ async function travel(title, opts = {}) {
   closeDetail(false);
   const warpIn = state.world && !backdrop ? startWarp(color || '#7aa7ff') : Promise.resolve();
   const slow = backdrop ? null : setTimeout(() => {
-    $('loading-text').textContent = `Öffne den Flügel „${title}“ …`;
+    $('loading-text').textContent = tr('opening', { title });
     $('loading').classList.remove('hidden');
   }, state.world ? 1200 : 0);
   try {
@@ -255,7 +278,7 @@ async function travel(title, opts = {}) {
   } catch (err) {
     console.error(err);
     // Hintergrund-Flügel im Startmenü: Fehler still übergehen, der nächste kommt ja gleich
-    if (!backdrop) toast(`„${title}“ konnte nicht geladen werden: ${err.message}`);
+    if (!backdrop) toast(tr('loadFail', { title, err: err.message }));
     if (state.warp) endWarp();
     if (!state.world) showStart();
   } finally {
@@ -294,7 +317,7 @@ function fromHash() {
   const m = location.hash.match(/^#([a-z-]+)\/([^?]+)(?:\?seed=(.*))?$/);
   if (!m) return false;
   state.lang = m[1];
-  $('lang').value = state.lang;
+  if (LANGS.includes(m[1])) { $('lang').value = m[1]; setUiLang(m[1]); }
   const title = decodeURIComponent(m[2]);
   if (state.article && state.article.title === title) return true;
   travel(title, { push: !!state.article, fromHash: true });
@@ -329,8 +352,8 @@ function updateLockUi() {
   let racing = false;
   try { racing = game.running(); } catch { /* Spielmodi noch nicht bereit */ }
   $('btn-abort').classList.toggle('hidden', !racing);
-  $('pause-kicker').textContent = racing ? 'Wettlauf läuft' : state.wasLocked ? 'Pause' : 'Flügel';
-  $('btn-resume').textContent = state.wasLocked ? 'Weiter' : 'Betreten';
+  $('pause-kicker').textContent = racing ? tr('racing') : state.wasLocked ? tr('pause') : tr('wing');
+  $('btn-resume').textContent = state.wasLocked ? tr('resume') : tr('enterWing');
 }
 document.addEventListener('mousemove', (e) => {
   if (!state.locked) return;
@@ -413,17 +436,6 @@ function pick(nx = 0, ny = 0) {
   return first && first.object.userData.exhibit ? first.object : null;
 }
 
-function hintFor(ex) {
-  switch (ex.type) {
-    case 'link': return `Portal betreten: ${ex.title}`;
-    case 'back': return `Zurück zu: ${ex.title}`;
-    case 'image': return `Bild ansehen${ex.img.caption ? ': ' + ex.img.caption.slice(0, 60) : ''}`;
-    case 'text': return `Lesen: ${ex.title}`;
-    case 'facts': return 'Steckbrief lesen';
-    case 'intro': return `Einführung: ${state.article.displayTitle}`;
-    default: return '';
-  }
-}
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const wikiUrl = (t) => `https://${state.lang}.wikipedia.org/wiki/${encodeURIComponent(t.replace(/ /g, '_'))}`;
@@ -435,7 +447,7 @@ function interact(ex, room) {
   const a = state.article;
   let html = '';
   const chips = (links) => links.length
-    ? `<h3>Weiter zu</h3><div class="links">${links.slice(0, 40).map((l) => `<button data-go="${esc(l)}">${esc(l)}</button>`).join('')}</div>` : '';
+    ? `<h3>${tr('nextTo')}</h3><div class="links">${links.slice(0, 40).map((l) => `<button data-go="${esc(l)}">${esc(l)}</button>`).join('')}</div>` : '';
   if (ex.type === 'text' || ex.type === 'intro') {
     const s = ex.type === 'intro' ? a.sections[0] : ex.section;
     const crumb = s === a.sections[0] ? a.displayTitle : (s.parent && s.parent.title !== a.title ? `${a.displayTitle} › ${s.parent.title}` : a.displayTitle);
@@ -448,15 +460,15 @@ function interact(ex, room) {
     if (ex.type === 'intro' && s.facts.length) html += factsTable(s.facts);
     html += chips(s.links);
   } else if (ex.type === 'facts') {
-    html = `<div class="crumb">${esc(a.displayTitle)}</div><h2>Steckbrief</h2>${factsTable(ex.facts)}`;
+    html = `<div class="crumb">${esc(a.displayTitle)}</div><h2>${tr('facts')}</h2>${factsTable(ex.facts)}`;
   } else if (ex.type === 'image') {
     const big = ex.img.w >= 960 ? ex.img.src.replace(/\/500px-/, '/960px-') : ex.img.src;
     html = `<div class="crumb">${esc(room?.name || a.displayTitle)}</div>
       <img src="${esc(big)}" alt="${esc(ex.img.caption)}" />
       <p>${esc(ex.img.caption || '')}</p>`;
-    if (ex.img.file) html += `<div class="detail-actions"><a href="https://${state.lang}.wikipedia.org/wiki/${encodeURIComponent(ex.img.file)}" target="_blank" rel="noopener">Bildseite mit Lizenz und Urheber</a></div>`;
+    if (ex.img.file) html += `<div class="detail-actions"><a href="https://${state.lang}.wikipedia.org/wiki/${encodeURIComponent(ex.img.file)}" target="_blank" rel="noopener">${tr('imagePage')}</a></div>`;
   }
-  html += `<div class="detail-actions"><a href="${wikiUrl(a.title)}" target="_blank" rel="noopener">Artikel auf Wikipedia öffnen</a></div>`;
+  html += `<div class="detail-actions"><a href="${wikiUrl(a.title)}" target="_blank" rel="noopener">${tr('openOnWiki')}</a></div>`;
   openDetail(html);
 }
 function factsTable(facts) {
@@ -617,7 +629,7 @@ function frame(now) {
   const room = state.world.roomAt(state.x, state.z);
   if (room && room !== state.room) {
     state.room = room;
-    $('where-room').textContent = room.kind === 'hall' ? 'Eingangshalle' : room.name;
+    $('where-room').textContent = room.kind === 'hall' ? tr('hall') : room.name;
   }
   drawMiniMap();
   composer.render();
@@ -711,7 +723,7 @@ function drawPlan(ctx, w, h, cx, cz, scale, opts = {}) {
     for (const r of rooms) {
       if (r.kind === 'corridor' || !r.center) continue;
       const [sx, sz] = toS(r.center.x, r.center.z);
-      const label = r.kind === 'hall' ? 'Eingangshalle' : r.name.split(' › ').pop();
+      const label = r.kind === 'hall' ? tr('hall') : r.name.split(' › ').pop();
       ctx.fillText(label.length > 22 ? label.slice(0, 21) + '…' : label, sx, sz);
     }
   }
@@ -800,10 +812,31 @@ const BACKDROPS = {
     'Wolfgang Amadeus Mozart', 'Saturn', 'Amazon rainforest', 'Ancient Olympic Games', 'Leonardo da Vinci', 'Titanic'],
 };
 const BACKDROP_SECONDS = 9;
+async function backdropList(lang) {
+  if (BACKDROPS[lang]) return BACKDROPS[lang];
+  try {
+    const url = `https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=langlinks&lllang=${lang}&lllimit=max&titles=${encodeURIComponent(BACKDROPS.en.join('|'))}`;
+    const d = await (await fetch(url)).json();
+    const list = (d.query?.pages || []).map((p) => p.langlinks?.[0]?.title).filter(Boolean);
+    if (list.length >= 4) { BACKDROPS[lang] = list; return list; }
+  } catch {}
+  return null;
+}
+async function switchBackdropNow() {
+  const list = await backdropList(state.lang);
+  if (!list || !backdropActive() || state.busy) return;
+  clearTimeout(backdropTimer);
+  $('fade').classList.add('on');
+  await new Promise((r) => setTimeout(r, 500));
+  await travel(pickBackdrop(), { push: false, backdrop: true });
+  $('fade').classList.remove('on');
+  scheduleBackdrop();
+}
 let backdropTimer = null, backdropNext = null;
 const backdropActive = () => state.attract && !$('start').classList.contains('hidden');
 function pickBackdrop() {
   const list = BACKDROPS[state.lang] || BACKDROPS.en;
+  if (!BACKDROPS[state.lang]) backdropList(state.lang);
   const current = state.article?.title;
   let t;
   do t = list[Math.floor(Math.random() * list.length)]; while (list.length > 1 && t === current);
@@ -830,4 +863,4 @@ function scheduleBackdrop() {
 // Beim Laden der Seite immer ins Hauptmenü, auch wenn in der Adresse ein Artikel steht
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 showStart();
-travel(pickBackdrop(), { push: false, backdrop: true }).then(scheduleBackdrop);
+backdropList(state.lang).then(() => travel(pickBackdrop(), { push: false, backdrop: true })).then(scheduleBackdrop);

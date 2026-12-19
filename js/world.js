@@ -1,6 +1,7 @@
 // Baut aus Grundriss + Artikel die 3D-Szene eines Museumsflügels (moderner, cleaner Stil).
 import { loadMedia, mediaMaterial } from './media.js';
 import * as THREE from 'three';
+import { t as tr } from './i18n.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CELL, DIRS } from './layout.js';
 import { hashString } from './rng.js';
@@ -180,7 +181,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
           // Schlichtes Schild über dem Durchgang
           const other = rooms[nid];
           if (other) {
-            const label = other.kind === 'corridor' ? 'Gang' : other.kind === 'hall' ? 'Eingangshalle' : other.name.split(' › ').pop();
+            const label = other.kind === 'corridor' ? tr('corridor') : other.kind === 'hall' ? tr('hall') : other.name.split(' › ').pop();
             const sign = new THREE.Mesh(geo(new THREE.PlaneGeometry(3.2, 0.5)));
             sign.userData.transparent = true;
             sign.position.set(X + d[0] * (surf - 0.01), DOOR_H + 0.42, Z + d[1] * (surf - 0.01));
@@ -278,7 +279,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     root.add(label);
     place(root, slot, 0, 0.0);
     lazy(label, () => labelTexture(ex.title, {
-      kicker: back ? 'Zurück zu' : '', kickerColor: room.dark ? '#b0b0b5' : '#6a6a70',
+      kicker: back ? tr('backTo') : '', kickerColor: room.dark ? '#b0b0b5' : '#6a6a70',
       color: room.dark ? '#ffffff' : '#141414', w: 1024, h: 300, size: 92, weight: 700, pad: 24,
     }, renderer), slot.x, slot.z);
     root.userData.uniforms = uniforms;
@@ -319,7 +320,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
       if (best) {
         const parts = room.kind === 'hall' ? [article.displayTitle, 'Wikiseum'] : room.name.split(' › ');
         const title = parts.length > 1 && room.kind !== 'hall' ? parts[parts.length - 1] : parts[0];
-        const kicker = room.kind === 'hall' ? 'Willkommen im Flügel' : room.kind === 'gallery' ? 'Weiterführende Artikel' : parts.length > 1 ? parts[0] : article.displayTitle;
+        const kicker = room.kind === 'hall' ? tr('welcome') : room.kind === 'gallery' ? tr('furtherArticles') : parts.length > 1 ? parts[0] : article.displayTitle;
         const m = new THREE.Mesh(geo(new THREE.PlaneGeometry(10, 1.56)));
         m.userData.transparent = true;
         const y = room.kind === 'hall' ? room.h - 1.6 : room.h - 0.95;
@@ -363,8 +364,8 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
         obj.add(backing, face);
         place(obj, slot, 2.1);
         lazy(face, () => panelTexture({
-          kicker: ex.type === 'facts' ? article.displayTitle : (room.kind === 'hall' ? 'Einführung' : room.name.split(' › ')[0]),
-          title: ex.title, sub: ex.parts > 1 ? `Teil ${ex.part} von ${ex.parts}` : null,
+          kicker: ex.type === 'facts' ? article.displayTitle : (room.kind === 'hall' ? tr('intro') : room.name.split(' › ')[0]),
+          title: ex.title, sub: ex.parts > 1 ? tr('partOf', { a: ex.part, b: ex.parts }) : null,
           body: ex.text, facts: ex.facts, accent: room.accentCss,
         }, renderer), slot.x, slot.z);
         tag(obj, ex, room, 'panel');

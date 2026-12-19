@@ -1,5 +1,6 @@
 // Prozedurale Canvas-Texturen im cleanen, modernen Stil.
 import * as THREE from 'three';
+import { t as tr } from './i18n.js';
 
 export const SANS = '"Inter", "Segoe UI", system-ui, sans-serif';
 
@@ -131,7 +132,7 @@ export function panelTexture({ kicker, title, sub, body, facts, accent }, render
   }
   g.fillStyle = accent;
   g.font = `600 21px ${SANS}`;
-  g.fillText(cut ? 'Weiterlesen  →' : 'Öffnen  →', P, H - P);
+  g.fillText(cut ? tr('readMore') : tr('open'), P, H - P);
   return canvasTex(c, renderer);
 }
 
@@ -184,7 +185,7 @@ export function captionTexture(text, renderer) {
   g.fillStyle = '#fbfbfa'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#1a1a1a';
   g.font = `400 24px ${SANS}`;
-  const lines = wrapLines(g, text || 'Ohne Titel', W - 48);
+  const lines = wrapLines(g, text || tr('untitled'), W - 48);
   lines.slice(0, 5).forEach((l, i) => g.fillText(i === 4 && lines.length > 5 ? l + ' …' : l, 24, 42 + i * 32));
   return canvasTex(c, renderer);
 }

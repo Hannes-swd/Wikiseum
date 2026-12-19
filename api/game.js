@@ -47,9 +47,9 @@ export default async function handler(req, res) {
       return send(res, 200, { ...route, board: await board(route.lang, route.date), mine: mine && { ms: mine.ms, portals: mine.portals }, persistent });
     }
 
-    if (req.method !== 'POST') return send(res, 405, { error: 'Nicht erlaubt' });
+    if (req.method !== 'POST') return send(res, 405, { code: 'server', error: 'Nicht erlaubt' });
     const uid = await userFromToken((req.headers.authorization || '').replace(/^Bearer /, ''));
-    if (!uid) return send(res, 401, { error: 'Bitte zuerst anmelden.' });
+    if (!uid) return send(res, 401, { code: 'login', error: 'Bitte zuerst anmelden.' });
     const body = await readBody(req);
 
     if (a === 'start') {
@@ -62,12 +62,12 @@ export default async function handler(req, res) {
     if (a === 'finish') {
       const key = `wikiseum:run:${String(body.runId || '').slice(0, 64)}`;
       const run = await getJson(key);
-      if (!run || run.uid !== uid) return send(res, 400, { error: 'Lauf nicht gefunden.' });
+      if (!run || run.uid !== uid) return send(res, 400, { code: 'run', error: 'Lauf nicht gefunden.' });
       const ms = Date.now() - run.t0;
       await del(key);
       const steps = Array.isArray(body.steps) ? body.steps : [];
       const check = await checkPath(run.lang, run.start, run.target, steps);
-      if (!check.ok) return send(res, 400, { error: `Lauf nicht gewertet: ${check.reason}` });
+      if (!check.ok) return send(res, 400, { code: 'path', reason: check.reason, error: 'Lauf nicht gewertet' });
       const portals = steps.length;
       const bk = boardKey(run.lang, run.date);
       const prev = await hget(bk, uid);
@@ -81,9 +81,9 @@ export default async function handler(req, res) {
       return send(res, 200, { ms, portals, better, best, rank, board: list, date: run.date, today: today() });
     }
 
-    send(res, 404, { error: 'Unbekannte Aktion' });
+    send(res, 404, { code: 'server', error: 'Unbekannte Aktion' });
   } catch (e) {
     console.error(e);
-    send(res, 500, { error: 'Serverfehler' });
+    send(res, 500, { code: 'server', error: 'Serverfehler' });
   }
 }

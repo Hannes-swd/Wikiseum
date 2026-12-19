@@ -258,3 +258,4 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 .picked .pr-text b { font-size: 14px; }
 .picked.wrong .page-row { background: #f3dcd6; }
 #btn-abort span { color: #b3261e; }
+.modes button b { font-weight: inherit; }

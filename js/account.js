@@ -1,7 +1,16 @@
 // Konto: Anmeldung per E-Mail über Clerk. Ohne Anmeldung ist man Gast.
 // Der öffentliche Clerk-Schlüssel kommt von /api/config (auf Vercel aus den Umgebungsvariablen).
 
+import { getLang } from './i18n.js';
+
 let clerk = null;
+// Clerk-Texte passend zur Sprache der Seite
+const CLERK_LOCALES = { de: 'deDE', en: 'enUS', fr: 'frFR', es: 'esES', it: 'itIT', nl: 'nlNL' };
+let locales = null;
+async function clerkLocalization(lang) {
+  try { locales ||= await import('https://cdn.jsdelivr.net/npm/@clerk/localizations@4/+esm'); } catch { return undefined; }
+  return locales[CLERK_LOCALES[lang]] || undefined;
+}
 
 function frontendApi(pk) {
   // pk_test_<base64("xyz.clerk.accounts.dev$")>
@@ -42,8 +51,7 @@ export async function initAccount({ getName, setName, onChange }) {
     loadScript(`https://${host}/npm/@clerk/ui@1/dist/ui.browser.js`),
   ]);
   clerk = window.Clerk;
-  let localization;
-  try { localization = (await import('https://cdn.jsdelivr.net/npm/@clerk/localizations@4/+esm')).deDE; } catch { localization = undefined; }
+  const localization = await clerkLocalization(getLang());
   await clerk.load({ localization, ui: { ClerkUI: window.__internal_ClerkUICtor } });
 
   const sync = async () => {
@@ -61,6 +69,12 @@ export async function initAccount({ getName, setName, onChange }) {
   return {
     available: true,
     signedIn: () => !!clerk.user,
+    // Sprache des Anmeldefensters wechseln
+    async setLanguage(lang) {
+      const localization = await clerkLocalization(lang);
+      const update = clerk.__internal_updateProps || clerk.__unstable__updateProps;
+      try { await update?.call(clerk, { options: { localization } }); } catch {}
+    },
     // kurzlebiges Sitzungs-Token für den Server (Bestenliste, Wettlauf zu zweit)
     getToken: () => clerk.session?.getToken() ?? Promise.resolve(null),
     signIn: () => clerk.openSignIn({}),

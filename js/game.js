@@ -2,6 +2,14 @@
 // Ein Lauf beginnt mit der Ankunft im Start-Artikel und endet mit der Ankunft im Ziel.
 import { searchPages, randomTitle, loadArticle, pageInfo } from './wiki.js';
 import { attachSuggest, pageRow } from './suggest.js';
+import { t, portalsText, locale } from './i18n.js';
+
+// Fehler vom Server (Code + Werte) in der aktuellen Sprache
+export function serverError(d, fallback) {
+  if (!d?.code) return d?.error || fallback;
+  if (d.code === 'path' && d.reason?.code) return t('err.path', { reason: t(`err.${d.reason.code}`, d.reason) });
+  return t(`err.${d.code}`, d);
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -11,7 +19,7 @@ export function fmtTime(ms) {
   const rest = s - m * 60;
   return `${m}:${rest < 10 ? '0' : ''}${rest.toFixed(1)}`;
 }
-const plural = (n) => `${n} ${n === 1 ? 'Portal' : 'Portale'}`;
+const plural = (n) => portalsText(n);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /**
@@ -25,7 +33,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
  * @param {() => void} o.releaseMouse
  * @param {(msg: string) => void} o.toast
  */
-export function createGame({ mp, account, getLang, setLang, enter, showStart, releaseMouse, toast }) {
+export function createGame({ mp, account, getLang, enter, showStart, releaseMouse, toast }) {
   let run = null;   // laufender Lauf
   let room = null;  // Raum für den Wettlauf zu zweit
   let timer = 0;
@@ -53,7 +61,7 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
     picked[id] = null;
     const box = $(`${id}-picked`);
     box.classList.add('wrong');
-    box.innerHTML = `<div class="page-row"><span class="ph">?</span><span class="pr-text"><b>Keine Wikipedia-Seite „${esc(q)}“</b><small>Wähle einen der Vorschläge.</small></span></div>`;
+    box.innerHTML = `<div class="page-row"><span class="ph">?</span><span class="pr-text"><b>${esc(t('notPageCard', { q }))}</b><small>${esc(t('pickSuggestion'))}</small></span></div>`;
   }
   for (const id of ['race-start', 'race-target']) {
     attachSuggest($(id), { list: $(`${id}-sug`), getLang, onPick: (p) => showPicked(id, p) });
@@ -76,7 +84,7 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
       const [pa, pb] = await Promise.all([pageInfo(lang, a), pageInfo(lang, b)]);
       showPicked('race-start', pa || { title: a, desc: '', thumb: '' });
       showPicked('race-target', pb || { title: b, desc: '', thumb: '' });
-    } catch { toast('Keine zufällige Strecke gefunden.'); }
+    } catch { toast(t('noRandom')); }
   });
   let seg = 'solo';
   document.querySelectorAll('.seg button').forEach((b) => b.addEventListener('click', () => {
@@ -90,18 +98,18 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
   // Start und Ziel auf echte Artikel auflösen (Weiterleitungen, Schreibweise)
   async function resolveRoute(lang) {
     const s = $('race-start').value.trim(), t = $('race-target').value.trim();
-    if (!s || !t) { toast('Bitte Start und Ziel eingeben.'); return null; }
+    if (!s || !t) { toast(t('needRoute')); return null; }
     const pick = async (id, q) => {
       if (picked[id]?.title === q) return (await loadArticle(lang, q)).title;
       const r = await searchPages(lang, q).catch(() => []);
       const best = r.find((p) => p.title.toLowerCase() === q.toLowerCase()) || r[0];
-      if (!best) { showMissing(id, q); throw new Error(`„${q}“ ist keine Wikipedia-Seite.`); }
+      if (!best) { showMissing(id, q); throw new Error(t('notPage', { q })); }
       showPicked(id, best);
       return (await loadArticle(lang, best.title)).title;
     };
     try {
       const [start, target] = await Promise.all([pick('race-start', s), pick('race-target', t)]);
-      if (start === target) { toast('Start und Ziel sind derselbe Artikel.'); return null; }
+      if (start === target) { toast(t('sameArticle')); return null; }
       $('race-start').value = start; $('race-target').value = target;
       return { start, target, lang };
     } catch (e) { toast(e.message); return null; }
@@ -117,14 +125,14 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
   function updateDuoNote() {
     const ok = signedIn();
     $('duo-note').textContent = ok
-      ? 'Einer erstellt einen Raum, der andere tritt mit dem Code bei. Ihr braucht beide ein Konto.'
-      : 'Zu zweit braucht ihr beide ein Konto. Melde dich zuerst an.';
-    $('duo-create').textContent = ok ? 'Raum erstellen' : 'Anmelden';
+      ? t('duoNoteIn')
+      : t('duoNoteOut');
+    $('duo-create').textContent = ok ? t('createRoom') : t('signIn');
   }
   async function needLogin() {
     if (signedIn()) return false;
     const acc = account();
-    if (acc?.signIn) acc.signIn(); else toast('Anmeldung ist gerade nicht verfügbar.');
+    if (acc?.signIn) acc.signIn(); else toast(t('loginUnavailable'));
     return true;
   }
   const newCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
@@ -138,7 +146,7 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
   $('duo-join').addEventListener('click', async () => {
     if (await needLogin()) return;
     const code = $('duo-code').value.trim().toUpperCase();
-    if (code.length < 4) { toast('Bitte den Code eingeben.'); return; }
+    if (code.length < 4) { toast(t('enterCode')); return; }
     joinRoom(code, { host: false, route: null });
   });
   $('duo-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('duo-join').click(); });
@@ -152,8 +160,8 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
 
   async function joinRoom(code, { host, route }) {
     const token = await account()?.getToken?.();
-    if (!token) { toast('Bitte zuerst anmelden.'); return; }
-    if (!mp.connected()) { toast('Keine Verbindung zum Server. Gleich noch einmal versuchen.'); return; }
+    if (!token) { toast(t('err.login')); return; }
+    if (!mp.connected()) { toast(t('noServer')); return; }
     room = { code, host, route, others: new Map(), joined: false };
     mp.sendRaw({ t: 'r-join', code, token, name: mp.me.name });
     renderLobby();
@@ -172,14 +180,14 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
     document.querySelector('.route-fields').classList.toggle('hidden', inRoom);
     if (!inRoom) return;
     $('lobby-code').textContent = room.code;
-    $('lobby-route').textContent = room.route ? `${room.route.start} → ${room.route.target}` : 'Warte auf die Strecke …';
-    const players = [`<li>${esc(mp.me.name)} <small>du${room.host ? ', Gastgeber' : ''}</small></li>`]
-      .concat([...room.others.values()].map((o) => `<li>${esc(o.name)} <small>${o.host ? 'Gastgeber' : 'dabei'}</small></li>`));
+    $('lobby-route').textContent = room.route ? `${room.route.start} → ${room.route.target}` : t('waitRoute');
+    const players = [`<li>${esc(mp.me.name)} <small>${t('you')}${room.host ? ', ' + t('host') : ''}</small></li>`]
+      .concat([...room.others.values()].map((o) => `<li>${esc(o.name)} <small>${o.host ? t('host') : t('present')}</small></li>`));
     $('lobby-players').innerHTML = players.join('');
     const n = room.others.size;
-    $('lobby-note').textContent = !room.joined ? 'Verbinde …'
-      : room.host ? (n ? 'Alle da. Du startest den Lauf.' : `Gib deinem Mitspieler den Code ${room.code}.`)
-        : (room.route ? 'Der Gastgeber startet den Lauf.' : 'Warte auf den Gastgeber …');
+    $('lobby-note').textContent = !room.joined ? t('connecting')
+      : room.host ? (n ? t('lobbyAllHere') : t('lobbyGiveCode', { code: room.code }))
+        : (room.route ? t('lobbyHostStarts') : t('lobbyWaitHost'));
     $('lobby-go').classList.toggle('hidden', !room.host);
     $('lobby-go').disabled = !n;
   }
@@ -192,7 +200,7 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
     if (token) mp.sendRaw({ t: 'r-join', code: room.code, token, name: mp.me.name });
   });
   mp.onRace((m) => {
-    if (m.t === 'r-err') { toast(m.error); room = null; renderLobby(); return; }
+    if (m.t === 'r-err') { toast(serverError(m, m.error)); room = null; renderLobby(); return; }
     if (!room) return;
     if (m.t === 'r-ok') { room.joined = true; room.myId = m.id; renderLobby(); sendInfo(); return; }
     if (m.race !== room.code) return;
@@ -241,7 +249,7 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
       n--;
       if (n > 0) { el.textContent = n; return; }
       clearInterval(iv);
-      el.textContent = 'Los';
+      el.textContent = t('go');
       setTimeout(() => el.classList.add('hidden'), 500);
       fn();
     }, 1000);
@@ -256,21 +264,22 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
       const token = signedIn() ? await account().getToken() : null;
       const r = await fetch(`/api/game?a=daily&lang=${dailyLang()}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       daily = await r.json();
-      if (!r.ok) throw new Error(daily.error || 'Fehler');
+      if (!r.ok) throw new Error(serverError(daily, t('err.server')));
       const d = new Date(`${daily.date}T12:00:00`);
-      $('daily-date').textContent = `${d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })}. Alle laufen heute dieselbe Strecke. Gewertet wird deine beste Zeit.`;
+      const day = d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+      $('daily-date').textContent = t('dailyDate', { date: day.charAt(0).toUpperCase() + day.slice(1) }) + (daily.lang !== getLang() ? ' ' + t('dailyLangNote') : '');
       $('daily-start').textContent = daily.start;
       $('daily-target').textContent = daily.target;
-      $('daily-teaser').textContent = `Heute: ${daily.start} → ${daily.target}`;
+      $('daily-teaser').textContent = t('dailyToday', { start: daily.start, target: daily.target });
       renderBoard($('daily-board'), daily.board, daily.mine);
-      $('daily-go').textContent = signedIn() ? 'Starten' : 'Anmelden und starten';
-      $('daily-note').textContent = daily.mine ? `Deine Bestzeit heute: ${fmtTime(daily.mine.ms)} mit ${plural(daily.mine.portals)}.` : '';
+      $('daily-go').textContent = signedIn() ? t('dailyStart') : t('dailyLoginStart');
+      $('daily-note').textContent = daily.mine ? t('dailyMine', { time: fmtTime(daily.mine.ms), portals: plural(daily.mine.portals) }) : '';
     } catch (e) {
-      $('daily-note').textContent = 'Der Tages-Speedrun ist gerade nicht erreichbar.';
+      $('daily-note').textContent = t('dailyDown');
     }
   }
   function renderBoard(tbody, list, mine) {
-    if (!list?.length) { tbody.innerHTML = '<tr class="empty"><td colspan="4">Noch niemand im Ziel. Sei die oder der Erste.</td></tr>'; return; }
+    if (!list?.length) { tbody.innerHTML = `<tr class="empty"><td colspan="4">${esc(t('boardEmpty'))}</td></tr>`; return; }
     let marked = false;
     tbody.innerHTML = list.slice(0, 50).map((e, i) => {
       const me = !marked && mine && e.ms === mine.ms && e.portals === mine.portals && e.name === mp.me.name;
@@ -282,13 +291,11 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
     if (await needLogin()) return;
     if (!daily) await loadDaily();
     if (!daily?.start) return;
-    if (getLang() !== daily.lang) setLang(daily.lang);
     begin({ mode: 'daily', start: daily.start, target: daily.target, lang: daily.lang });
   });
 
   // ---------- Lauf ----------
   function begin(r) {
-    if (getLang() !== r.lang) setLang(r.lang);
     run = { ...r, steps: [], path: [], t0: 0, started: false, opp: new Map() };
     $('rh-target').textContent = r.target;
     $('rh-time').textContent = '0:00.0';
@@ -296,7 +303,7 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
     $('rh-opp').textContent = '';
     $('race-hud').classList.remove('hidden');
     $('result').classList.add('hidden');
-    enter(r.start);
+    enter(r.start, r.lang);
   }
   function tick() {
     if (!run?.started) return;
@@ -305,9 +312,9 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
   function renderOpp() {
     if (!run || run.mode !== 'duo') return;
     $('rh-opp').innerHTML = [...run.opp.values()].map((o) => {
-      if (o.done) return `<b>${esc(o.name)}</b> ist im Ziel: ${fmtTime(o.ms)}, ${plural(o.portals)}`;
-      if (o.left) return `${esc(o.name)} hat aufgegeben`;
-      return `${esc(o.name)}: ${plural(o.portals || 0)}${o.at ? `, bei „${esc(o.at)}“` : ''}`;
+      if (o.done) return esc(t('oppDone', { name: o.name, time: fmtTime(o.ms), portals: plural(o.portals) }));
+      if (o.left) return esc(t('oppLeft', { name: o.name }));
+      return esc(`${o.name}: ${plural(o.portals || 0)}${o.at ? ', ' + t('oppAt', { at: o.at }) : ''}`);
     }).join('<br>');
   }
 
@@ -323,9 +330,9 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
           const token = await account().getToken();
           const r = await fetch('/api/game?a=start', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ lang: run.lang }) });
           const d = await r.json();
-          if (!r.ok) throw new Error(d.error);
+          if (!r.ok) throw new Error(serverError(d, t('serverDown')));
           run.runId = d.runId;
-        } catch (e) { toast(`Lauf wird nicht gewertet: ${e.message || 'Server nicht erreichbar'}`); run.offline = true; }
+        } catch (e) { toast(t('notCounted', { reason: e.message || t('serverDown') })); run.offline = true; }
       }
       run.t0 = performance.now();
       clearInterval(timer);
@@ -350,13 +357,14 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
     $('race-hud').classList.add('hidden');
     releaseMouse();
     lastResult = { ...r, ms, portals };
-    $('res-kicker').textContent = r.mode === 'daily' ? 'Tages-Speedrun' : r.mode === 'duo' ? 'Wettlauf zu zweit' : 'Wettlauf';
+    $('res-kicker').textContent = r.mode === 'daily' ? t('modeDaily') : r.mode === 'duo' ? t('modeDuo') : t('modeSolo');
+    $('res-board-wrap').querySelector('.board-head').textContent = r.mode === 'duo' ? t('result') : t('boardToday');
     $('res-title').textContent = `${r.start} → ${r.target}`;
     $('res-time').textContent = fmtTime(ms);
     $('res-portals').textContent = portals;
     $('res-note').textContent = '';
     $('res-board-wrap').classList.add('hidden');
-    $('res-path').innerHTML = r.path.map((p) => `<li${p.back ? ' class="back"' : ''}>${esc(p.title)}${p.back ? ' (zurück)' : ''}</li>`).join('');
+    $('res-path').innerHTML = r.path.map((p) => `<li${p.back ? ' class="back"' : ''}>${esc(p.title)}${p.back ? ` (${esc(t('backMark'))})` : ''}</li>`).join('');
     $('result').classList.remove('hidden');
 
     if (r.mode === 'duo') {
@@ -364,7 +372,7 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
       renderDuoResult();
     }
     if (r.mode === 'daily' && r.runId && !r.offline) {
-      $('res-note').textContent = 'Weg wird geprüft …';
+      $('res-note').textContent = t('checking');
       try {
         const token = await account().getToken();
         const res = await fetch('/api/game?a=finish', {
@@ -372,16 +380,16 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
           body: JSON.stringify({ runId: r.runId, steps: r.steps, name: mp.me.name }),
         });
         const d = await res.json();
-        if (!res.ok) throw new Error(d.error);
+        if (!res.ok) throw new Error(serverError(d, t('notAccepted')));
         $('res-time').textContent = fmtTime(d.ms);
         $('res-note').textContent = d.better
-          ? `Neue Bestzeit für heute. Platz ${d.rank} von ${d.board.length}.`
-          : `Deine Bestzeit bleibt ${fmtTime(d.best.ms)} mit ${plural(d.best.portals)}. Platz ${d.rank} von ${d.board.length}.`;
+          ? t('newBest', { rank: d.rank, total: d.board.length })
+          : t('keptBest', { time: fmtTime(d.best.ms), portals: plural(d.best.portals), rank: d.rank, total: d.board.length });
         renderBoard($('res-board'), d.board, d.best);
         $('res-board-wrap').classList.remove('hidden');
-      } catch (e) { $('res-note').textContent = e.message || 'Der Server hat den Lauf nicht angenommen.'; }
+      } catch (e) { $('res-note').textContent = e.message || t('notAccepted'); }
     } else if (r.mode === 'daily') {
-      $('res-note').textContent = 'Dieser Lauf wurde nicht gewertet.';
+      $('res-note').textContent = t('notRated');
     }
   }
   function renderDuoResult() {
@@ -391,10 +399,10 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
       .sort((a, b) => a.ms - b.ms);
     const waiting = [...lastResult.opp.values()].filter((o) => !o.done && !o.left).map((o) => o.name);
     $('res-note').textContent = rows[0].me
-      ? (waiting.length ? `Du bist als Erstes im Ziel. ${waiting.join(', ')} läuft noch.` : 'Du hast gewonnen.')
-      : `${rows[0].name} war schneller.`;
+      ? (waiting.length ? t('duoFirst', { names: waiting.join(', ') }) : t('duoWon'))
+      : t('duoLost', { name: rows[0].name });
     $('res-board').innerHTML = rows.map((e, i) => `<tr${e.me ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(e.name)}</td><td>${e.portals}</td><td>${fmtTime(e.ms)}</td></tr>`).join('');
-    $('res-board-wrap').querySelector('.board-head').textContent = 'Ergebnis';
+    $('res-board-wrap').querySelector('.board-head').textContent = t('result');
     $('res-board-wrap').classList.remove('hidden');
   }
 
@@ -421,5 +429,11 @@ export function createGame({ mp, account, getLang, setLang, enter, showStart, re
       if (!$('view-daily').classList.contains('hidden')) loadDaily();
     },
     refreshAccount() { updateDuoNote(); if (!$('view-daily').classList.contains('hidden')) loadDaily(); },
+    refreshLang() {
+      updateDuoNote();
+      if (room) renderLobby();
+      if (run) { $('rh-portals').textContent = plural(run.steps.length); renderOpp(); }
+      loadDaily();
+    },
   };
 }

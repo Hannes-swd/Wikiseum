@@ -1,3 +1,4 @@
+import { t as tr } from './i18n.js';
 // Grundriss eines Museumsflügels (ein Artikel = ein Flügel).
 // Alles hängt nur vom Seed + Artikel ab => jedes Mal derselbe Grundriss.
 import { makeRng } from './rng.js';
@@ -106,7 +107,7 @@ export function buildLayout(article, seed) {
 
   // --- Eingangshalle (2x2) ---
   const lead = article.sections[0];
-  const hall = addRoom('hall', 'Eingangshalle', lead, colorFor(hue0, 0.25, 0.86));
+  const hall = addRoom('hall', tr('hall'), lead, colorFor(hue0, 0.25, 0.86));
   [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([x, z]) => claim(hall, x, z));
   hall.entryDir = [0, -1];
 
@@ -127,7 +128,7 @@ export function buildLayout(article, seed) {
     let from = parentRoom;
     // Manchmal führt ein Gang zum Raum.
     if (s.level === 2 && rng.chance(0.35)) {
-      const gang = addRoom('corridor', 'Gang', null, colorFor(hue, 0.12, 0.7));
+      const gang = addRoom('corridor', tr('corridor'), null, colorFor(hue, 0.12, 0.7));
       if (attach(from, gang, rng.int(1, 3), true)) from = gang;
     }
     const name = s.level === 3 && s.parent ? `${s.parent.title} › ${s.title}` : s.title;
@@ -145,7 +146,7 @@ export function buildLayout(article, seed) {
     const texts = chunkText(s.paragraphs).slice(0, room.kind === 'hall' ? 8 : n * 4);
     const images = s.images.slice(0, n * 4);
     const ex = [];
-    if (room.kind === 'hall' && s.facts.length) ex.push({ type: 'facts', title: 'Steckbrief', facts: s.facts });
+    if (room.kind === 'hall' && s.facts.length) ex.push({ type: 'facts', title: tr('facts'), facts: s.facts });
     // Abschnitt nur mit Unterabschnitten: Wegweiser-Tafel
     if (!texts.length && room.kind !== 'hall') {
       const kids = article.sections.filter((c) => c.parent === s).map((c) => '• ' + c.title);
@@ -177,7 +178,7 @@ export function buildLayout(article, seed) {
     const batch = extra.slice(i, i + LINKS_PER_GALLERY);
     const candidates = rooms.filter((r) => r.kind !== 'gallery');
     const base = candidates[Math.floor(rng.next() * candidates.length)];
-    const g = addRoom('gallery', `Galerie der Verbindungen ${Math.floor(i / LINKS_PER_GALLERY) + 1}`, null, colorFor(hue0 + 0.5, 0.2, 0.62));
+    const g = addRoom('gallery', tr('gallery', { n: Math.floor(i / LINKS_PER_GALLERY) + 1 }), null, colorFor(hue0 + 0.5, 0.2, 0.62));
     if (!attach(base, g, 3, rng.chance(0.5))) { rooms.pop(); break; }
     g.exhibits = batch.map((t) => ({ type: 'link', title: t }));
   }
