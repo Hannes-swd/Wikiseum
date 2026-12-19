@@ -1,0 +1,231 @@
+// Wikipedia laden und in Museums-Inhalte zerlegen.
+// Nutzt die offene MediaWiki-API (kein Schlüssel nötig, CORS über origin=*).
+
+const cache = new Map();
+
+const api = (lang) => `https://${lang}.wikipedia.org/w/api.php`;
+
+async function getJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+export async function searchTitles(lang, query) {
+  if (!query.trim()) return [];
+  const url = `${api(lang)}?action=opensearch&format=json&origin=*&namespace=0&limit=8&search=${encodeURIComponent(query)}`;
+  const data = await getJson(url);
+  return data[1] || [];
+}
+
+export async function randomTitle(lang) {
+  const url = `${api(lang)}?action=query&format=json&origin=*&list=random&rnnamespace=0&rnlimit=1`;
+  const data = await getJson(url);
+  return data.query.random[0].title;
+}
+
+// Vorschaubilder für viele Artikel auf einmal (für die Portale), je 50 Titel pro Anfrage.
+const thumbCache = new Map();
+export async function fetchThumbs(lang, titles) {
+  const out = new Map();
+  const todo = [];
+  for (const t of titles) {
+    const k = lang + ':' + t;
+    if (thumbCache.has(k)) { if (thumbCache.get(k)) out.set(t, thumbCache.get(k)); } else todo.push(t);
+  }
+  for (let i = 0; i < todo.length; i += 50) {
+    const batch = todo.slice(i, i + 50);
+    const url = `${api(lang)}?action=query&format=json&formatversion=2&origin=*&redirects=1` +
+      `&prop=pageimages&piprop=thumbnail&pithumbsize=330&titles=${encodeURIComponent(batch.join('|'))}`;
+    try {
+      const data = await getJson(url);
+      const back = new Map(batch.map((t) => [t, t]));
+      for (const n of data.query?.normalized || []) back.set(n.to, back.get(n.from) || n.from);
+      for (const r of data.query?.redirects || []) back.set(r.to, back.get(r.from) || r.from);
+      for (const p of data.query?.pages || []) {
+        const orig = back.get(p.title) || p.title;
+        const src = p.thumbnail?.source || null;
+        thumbCache.set(lang + ':' + orig, src);
+        if (src) out.set(orig, src);
+      }
+      for (const t of batch) if (!thumbCache.has(lang + ':' + t)) thumbCache.set(lang + ':' + t, null);
+    } catch { /* ohne Vorschaubilder weiter */ }
+  }
+  return out;
+}
+
+// Abschnitte, die nur Quellen/Verweise sind, werden kein eigener Raum.
+const SKIP_SECTIONS = new Set([
+  'einzelnachweise', 'literatur', 'weblinks', 'anmerkungen', 'quellen', 'fußnoten', 'belege',
+  'references', 'external links', 'further reading', 'notes', 'bibliography', 'sources',
+  'citations', 'footnotes', 'notes and references', 'références', 'liens externes',
+  'bibliographie', 'notes et références', 'referencias', 'enlaces externos', 'bibliografía',
+  'note', 'bibliografia', 'collegamenti esterni', 'voci correlate', 'filmografie', 'diskografie',
+]);
+
+const SKIP_SELECTOR = [
+  'style', 'script', 'sup.reference', '.mw-ref', '.reference', '.mw-editsection',
+  '.hatnote', '.navigation-not-searchable', '.noprint', '.navbox', '.metadata',
+  '.mw-references-wrap', '.reflist', '.references', '.sisterproject', '#normdaten',
+  '.toc', '#toc', '.mw-empty-elt', '.ambox', '.box-Ausbaufähig', '.mw-kartographer-maplink',
+].join(',');
+
+const BAD_NS = /^(Datei|File|Bild|Image|Kategorie|Category|Wikipedia|WP|Hilfe|Help|Portal|Spezial|Special|Vorlage|Template|Benutzer|User|Diskussion|Talk|Modul|Module|MediaWiki|Draft|Fichier|Catégorie|Archivo|Categoría|Plantilla|Aide|Ayuda)(\s|_)?[^:]*:/i;
+
+function cleanText(el) {
+  return (el.textContent || '')
+    .replace(/\[\d+\]|\[[a-z]\]|\[Anm\.\s*\d+\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function collectLinks(el, into) {
+  el.querySelectorAll('a[href^="/wiki/"]').forEach((a) => {
+    if (a.classList.contains('new') || a.classList.contains('mw-file-description')) return;
+    let t = a.getAttribute('href').slice(6).split('#')[0];
+    try { t = decodeURIComponent(t); } catch { return; }
+    t = t.replace(/_/g, ' ').trim();
+    if (!t || BAD_NS.test(t)) return;
+    into.push(t);
+  });
+}
+
+function bestImageUrl(img) {
+  const fileW = parseInt(img.getAttribute('data-file-width') || '0', 10);
+  let src = img.getAttribute('src') || '';
+  const srcset = img.getAttribute('srcset');
+  if (srcset) {
+    const parts = srcset.split(',').map((s) => s.trim().split(' ')[0]);
+    src = parts[parts.length - 1] || src;
+  }
+  if (src.startsWith('//')) src = 'https:' + src;
+  // Etwas größere Vorschau anfordern (500px ist eine Standardgröße von Wikimedia).
+  if (fileW >= 500 && /\/\d+px-/.test(src)) src = src.replace(/\/\d+px-/, '/500px-');
+  return src;
+}
+
+function extractImages(el, into) {
+  const imgs = el.matches && el.matches('img') ? [el] : el.querySelectorAll('img');
+  imgs.forEach((img) => {
+    const fw = parseInt(img.getAttribute('data-file-width') || '0', 10);
+    const fh = parseInt(img.getAttribute('data-file-height') || '0', 10);
+    const w = parseInt(img.getAttribute('width') || '0', 10);
+    if (fw < 120 || fh < 80 || w < 60) return; // Icons, Flaggen usw.
+    const holder = img.closest('figure, .thumb, .gallerybox, li, td') || el;
+    const capEl = holder.querySelector('figcaption, .thumbcaption, .gallerytext');
+    let caption = capEl ? cleanText(capEl) : (img.getAttribute('alt') || '');
+    if (/^(Datei|File):/i.test(caption)) caption = '';
+    const fileLink = img.closest('a');
+    let file = '';
+    if (fileLink && fileLink.getAttribute('href')) {
+      try { file = decodeURIComponent(fileLink.getAttribute('href').split('/').pop()); } catch { /* ignore */ }
+    }
+    into.push({ src: bestImageUrl(img), caption, w: fw, h: fh, file });
+  });
+}
+
+function newSection(title, level, parent) {
+  return { title, level, parent, paragraphs: [], images: [], links: [], facts: [] };
+}
+
+export async function loadArticle(lang, title) {
+  const key = lang + ':' + title;
+  if (cache.has(key)) return cache.get(key);
+
+  const url = `${api(lang)}?action=parse&format=json&formatversion=2&origin=*&redirects=1` +
+    `&prop=text|displaytitle&disableeditsection=1&disabletoc=1&page=${encodeURIComponent(title)}`;
+  const data = await getJson(url);
+  if (data.error) throw new Error(data.error.info || 'Artikel nicht gefunden');
+
+  const doc = new DOMParser().parseFromString(data.parse.text, 'text/html');
+  const root = doc.querySelector('.mw-parser-output') || doc.body;
+  root.querySelectorAll(SKIP_SELECTOR).forEach((n) => n.remove());
+
+  const lead = newSection(data.parse.title, 1, null);
+  const sections = [lead];
+  let current = lead;
+  let lastH2 = lead;
+  let skipping = false;
+
+  for (const el of Array.from(root.children)) {
+    // Überschriften: <div class="mw-heading mw-headingN"><hN>…  oder direkt <hN>
+    let hEl = null;
+    if (/^H[2-6]$/.test(el.tagName)) hEl = el;
+    else if (el.classList.contains('mw-heading')) hEl = el.querySelector('h2,h3,h4,h5,h6');
+    if (hEl) {
+      const level = parseInt(hEl.tagName[1], 10);
+      const htitle = cleanText(hEl);
+      if (level === 2) skipping = SKIP_SECTIONS.has(htitle.toLowerCase());
+      if (skipping) continue;
+      if (level === 2) {
+        current = newSection(htitle, 2, lead);
+        lastH2 = current;
+        sections.push(current);
+      } else if (level === 3) {
+        current = newSection(htitle, 3, lastH2);
+        sections.push(current);
+      } else {
+        current.paragraphs.push('▸ ' + htitle);
+      }
+      continue;
+    }
+    if (skipping) continue;
+
+    const tag = el.tagName;
+    if (tag === 'P') {
+      const t = cleanText(el);
+      if (t.length > 25) current.paragraphs.push(t);
+      collectLinks(el, current.links);
+      extractImages(el, current.images);
+    } else if (tag === 'UL' || tag === 'OL' || tag === 'DL') {
+      if (el.classList.contains('gallery')) {
+        extractImages(el, current.images);
+        continue;
+      }
+      const items = Array.from(el.querySelectorAll(':scope > li, :scope > dd, :scope > dt'))
+        .map(cleanText).filter((t) => t.length > 2).slice(0, 25);
+      if (items.length) current.paragraphs.push(items.map((t) => '• ' + t).join('\n'));
+      collectLinks(el, current.links);
+    } else if (tag === 'TABLE') {
+      extractImages(el, current.images);
+      // Steckbrief (Infobox) aus zweispaltigen Zeilen
+      if (current === lead && lead.facts.length === 0) {
+        el.querySelectorAll('tr').forEach((tr) => {
+          const cells = tr.querySelectorAll(':scope > th, :scope > td');
+          if (cells.length === 2 && lead.facts.length < 14) {
+            const k = cleanText(cells[0]); const v = cleanText(cells[1]);
+            if (k && v && k.length < 40 && v.length < 120) lead.facts.push([k, v]);
+          }
+        });
+      }
+      collectLinks(el, current.links);
+    } else if (tag === 'FIGURE' || el.classList.contains('thumb') || el.classList.contains('tmulti') ||
+               el.classList.contains('gallery') || tag === 'DIV') {
+      extractImages(el, current.images);
+      collectLinks(el, current.links);
+    } else if (tag === 'BLOCKQUOTE') {
+      const t = cleanText(el);
+      if (t.length > 10) current.paragraphs.push('„' + t + '“');
+      collectLinks(el, current.links);
+    }
+  }
+
+  // Leere Abschnitte (z.B. nur Überschrift über Unterabschnitten) behalten, wenn sie Kinder haben.
+  const hasChild = new Set(sections.filter((s) => s.parent).map((s) => s.parent));
+  const finalSections = sections.filter((s) =>
+    s === lead || s.paragraphs.length || s.images.length || s.links.length || hasChild.has(s));
+
+  // Links global entdoppeln: jeder Link wird nur einmal (im ersten Abschnitt) zur Tür.
+  const seen = new Set([data.parse.title]);
+  const seenImg = new Set();
+  for (const s of finalSections) {
+    s.links = s.links.filter((l) => (seen.has(l) ? false : (seen.add(l), true)));
+    s.images = s.images.filter((i) => (seenImg.has(i.src) ? false : (seenImg.add(i.src), true)));
+  }
+
+  const displayTitle = cleanText(new DOMParser().parseFromString(data.parse.displaytitle || data.parse.title, 'text/html').body) || data.parse.title;
+  const article = { lang, title: data.parse.title, displayTitle, sections: finalSections };
+  cache.set(key, article);
+  cache.set(lang + ':' + data.parse.title, article);
+  return article;
+}

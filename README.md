@@ -1,0 +1,41 @@
+# Wikiseum – ein begehbares 3D-Museum aus Wikipedia
+
+## Starten
+Doppelklick auf `start.bat` (oder `node server.js`) und dann http://localhost:8080 öffnen.
+Ein Server ist nötig, weil Browser JavaScript-Module nicht direkt von `file://` laden.
+Du kannst den Ordner aber auch auf jeden statischen Webspace laden (GitHub Pages, Netlify, Vercel …), denn es gibt kein Backend.
+
+## Wie es funktioniert
+- **Daten:** Die offene MediaWiki-API (`action=parse`) liefert den Artikel. Man braucht keinen Schlüssel.
+  `js/wiki.js` zerlegt ihn in Abschnitte, Absätze, Bilder, Links und einen Steckbrief.
+- **Grundriss:** In `js/layout.js` wird jeder Artikel zu einem eigenen Flügel auf einem 12-m-Raster. Dazu gehören:
+  - die Eingangshalle (Einleitung, Steckbrief, Stele),
+  - ein Raum pro Abschnitt (Unterabschnitte hängen an ihrem Oberabschnitt),
+  - zufällige Gänge, Rundwege und eine „Galerie der Verbindungen“ für weitere Links.
+  Der Zufall kommt aus `seed | Sprache | Titel`. Damit ist dasselbe Museum immer gleich aufgebaut.
+- **3D:** `js/world.js` baut die Räume mit Three.js. Exponate sind Texttafeln, gerahmte Bilder und Türen zu verlinkten Artikeln.
+- **Verlinkt:** Jede blaue Tür öffnet den Flügel des verlinkten Artikels. „Zurück“ bringt dich in den vorigen Flügel.
+  Die URL (`#de/Eiffelturm?seed=1`) kann man teilen.
+
+## 3D-Modelle (Blender)
+Die Modelle in `models/` (Portal, Bank, Sockel, Strahler, Pflanze) erzeugt das Skript `blender/build_models.py`.
+Neu bauen:
+```
+blender-launcher --background --factory-startup --python blender/build_models.py
+```
+Dabei entsteht auch ein Vorschaubild `models/_preview.png`.
+
+## Steuerung
+WASD/Pfeiltasten zum Gehen · Maus zum Schauen · Klick zum Ansehen/Tür öffnen · Shift zum Rennen · M für die Karte (Klick auf einen Raum = dorthin gehen) · Esc gibt die Maus frei.
+Auf dem Handy: links ziehen zum Gehen, rechts ziehen zum Schauen, tippen zum Ansehen.
+
+Inhalte: Wikipedia (CC BY-SA 4.0), Bilder: Wikimedia Commons (jeweilige Lizenz, auf der Bildseite verlinkt).
+
+## Mehrspieler
+
+Besucher im selben Flügel (gleicher Artikel, gleiche Sprache, gleicher Seed) sehen sich gegenseitig als animierte Figuren mit Namen. Den Namen stellt man auf der Startseite ein.
+
+- Tasten **1–6**: winken, Daumen hoch, tanzen, springen, nicken, Kopf schütteln (die anderen sehen es).
+- Figur: „RobotExpressive“ von Tomás Laulhé (Quaternius), CC0 1.0, geladen aus dem three.js-Repository. Jeder Besucher bekommt eine eigene Farbe.
+- Server: `lib/hub.js` (WebSocket). Lokal läuft er in `server.js`, auf Vercel als Function `api/ws.js`.
+- Auf Vercel laufen mehrere Instanzen. Damit sich alle sicher sehen, eine Redis-Datenbank aus dem Vercel Marketplace verbinden (setzt `REDIS_URL`). Ohne Redis sehen sich nur Besucher, die auf derselben Instanz gelandet sind.

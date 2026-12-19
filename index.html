@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Wikiseum – das begehbare Wikipedia-Museum</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <!-- Startbildschirm: Wandtafel vor der echten Eingangshalle -->
+  <section id="start" class="screen">
+    <aside class="start-panel">
+      <div class="brand">Wikiseum</div>
+      <p class="brand-sub">Ein Museum, das aus Wikipedia gebaut wird. Jeder Artikel ist ein Flügel, jeder Link ein Portal.</p>
+
+      <form id="search-form" autocomplete="off">
+        <label for="search" class="ask">Welchen Flügel möchtest du betreten?</label>
+        <div class="search-row">
+          <input id="search" type="search" placeholder="Thema eingeben" autofocus />
+          <button type="submit">Eintreten</button>
+        </div>
+        <ul id="suggestions"></ul>
+      </form>
+
+      <nav class="directory" aria-label="Wegweiser">
+        <div class="dir-head">Wegweiser</div>
+        <button data-t="Eiffelturm"><span>Eiffelturm</span><i>→</i></button>
+        <button data-t="Schwarzes Loch"><span>Schwarzes Loch</span><i>→</i></button>
+        <button data-t="Römisches Reich"><span>Römisches Reich</span><i>→</i></button>
+        <button data-t="Hauskatze"><span>Hauskatze</span><i>→</i></button>
+        <button type="button" id="random"><span>Irgendein Flügel</span><i>→</i></button>
+      </nav>
+
+      <div class="start-foot">
+        <div class="settings">
+          <label title="So sehen dich andere Besucher">Name <input id="name" type="text" maxlength="24" size="10" /></label>
+          <label>Sprache
+            <select id="lang">
+              <option value="de">Deutsch</option>
+              <option value="en">English</option>
+              <option value="fr">Français</option>
+              <option value="es">Español</option>
+              <option value="it">Italiano</option>
+              <option value="nl">Nederlands</option>
+            </select>
+          </label>
+          <label title="Gleicher Seed, gleiches Museum">Seed <input id="seed" type="text" value="1" size="5" /></label>
+        </div>
+        <p class="fine">Texte aus Wikipedia (CC BY-SA 4.0), Bilder aus Wikimedia Commons.</p>
+      </div>
+    </aside>
+    <div id="start-caption"></div>
+  </section>
+
+  <!-- Warp-Übergang -->
+  <div id="warp"></div>
+
+  <!-- Ladebildschirm -->
+  <div id="loading" class="screen hidden"><div><div class="spinner"></div><p id="loading-text">Lade …</p></div></div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="where" class="glass">
+      <div id="where-article"></div>
+      <div id="where-room"></div>
+      <div id="where-people"></div>
+      <div id="hud-buttons">
+        <button id="btn-search">Suche</button>
+        <button id="btn-back">← Zurück</button>
+        <button id="btn-wiki">Wikipedia ↗</button>
+      </div>
+    </div>
+    <canvas id="minimap" width="220" height="220" title="Karte (M)"></canvas>
+    <div id="crosshair"></div>
+    <div id="clicktoplay" class="glass">Klicken, um das Museum zu betreten</div>
+    <div id="joystick" class="hidden"><div id="stick"></div></div>
+  </div>
+
+  <!-- Große Karte -->
+  <div id="bigmap" class="screen hidden">
+    <div class="bigmap-card glass">
+      <div class="bigmap-head"><strong id="bigmap-title">Grundriss</strong><span>Klick auf einen Raum, um dorthin zu gehen. Schließen mit M oder Esc.</span></div>
+      <canvas id="bigmap-canvas"></canvas>
+    </div>
+  </div>
+
+  <!-- Detailansicht -->
+  <div id="detail" class="screen hidden">
+    <article class="detail-card">
+      <button id="detail-close" title="Schließen (Esc)" aria-label="Schließen"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+      <div class="detail-scroll"><div id="detail-body"></div></div>
+    </article>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
