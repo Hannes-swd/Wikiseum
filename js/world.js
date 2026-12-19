@@ -109,7 +109,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   for (const room of rooms) {
     if (!room.cells.length) continue;
     const c = room.color;
-    const dark = !theme && (room.kind === 'corridor' || room.kind === 'gallery');
+    const dark = theme ? !!theme.dark : (room.kind === 'corridor' || room.kind === 'gallery');
     room.dark = dark;
     room.h = room.kind === 'hall' ? HALL_H : ROOM_H;
     // Akzentfarbe nur für Typografie (gedeckt), Wände und Licht bleiben neutral
