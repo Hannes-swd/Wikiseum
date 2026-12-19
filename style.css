@@ -281,3 +281,13 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 .fine.contact { margin-top: 4px; }
 .fine.contact a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .fine.contact a:hover { color: #111; }
+
+/* ---------- Chat ---------- */
+#chat { position: fixed; left: 20px; bottom: 20px; width: min(420px, calc(100vw - 40px)); z-index: 6; pointer-events: none; }
+#chat-log { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+#chat-log li { align-self: flex-start; max-width: 100%; padding: 6px 11px; border-radius: 14px; background: rgba(17,17,17,.72); color: #fff; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; transition: opacity .8s; }
+#chat-log li b { font-weight: 700; margin-right: 6px; }
+#chat-log li.old { opacity: 0; }
+#chat.open #chat-log li.old { opacity: 1; }
+#chat-input { pointer-events: auto; width: 100%; box-sizing: border-box; padding: 11px 14px; border: 0; border-radius: 12px; background: rgba(17,17,17,.82); color: #fff; font: inherit; font-size: 15px; outline: none; }
+#chat-input::placeholder { color: #a0a0a6; }

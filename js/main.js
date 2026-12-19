@@ -381,6 +381,7 @@ document.addEventListener('mousemove', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   state.keys[e.code] = true;
+  if (e.code === 'KeyT' && state.world && !state.attract && state.locked) { e.preventDefault(); openChat(); return; }
   if (e.code === 'KeyM' && state.world) toggleBigMap();
   if (e.code === 'Space' && state.world && !state.attract && !state.busy && state.h === 0
       && $('detail').classList.contains('hidden') && $('bigmap').classList.contains('hidden')) {
@@ -395,6 +396,34 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
 window.addEventListener('blur', () => { state.keys = {}; });
+
+// ---------- Chat (T) ----------
+const chatInput = $('chat-input');
+function openChat() {
+  state.keys = {};
+  $('chat').classList.add('open');
+  chatInput.classList.remove('hidden');
+  chatInput.value = '';
+  setTimeout(() => chatInput.focus(), 0); // sonst landet das T im Feld
+}
+function closeChat() {
+  $('chat').classList.remove('open');
+  chatInput.classList.add('hidden');
+  chatInput.blur();
+}
+chatInput.addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.key === 'Enter') { mp.chat(chatInput.value); closeChat(); }
+  else if (e.key === 'Escape') closeChat();
+});
+chatInput.addEventListener('blur', () => setTimeout(closeChat, 0));
+mp.onChat(({ name, admin, text }) => {
+  const li = document.createElement('li');
+  li.innerHTML = `<b>${admin ? '<span class="admin-star">★</span> ' : ''}${esc(name)}</b>${esc(text)}`;
+  $('chat-log').append(li);
+  while ($('chat-log').children.length > 8) $('chat-log').firstElementChild.remove();
+  setTimeout(() => li.classList.add('old'), 10000);
+});
 
 // ---------- Touch ----------
 const isTouch = matchMedia('(pointer: coarse)').matches;
@@ -463,8 +492,7 @@ function interact(ex, room) {
   if (ex.type === 'back') return goBack();
   const a = state.article;
   let html = '';
-  const chips = (links) => links.length
-    ? `<h3>${tr('nextTo')}</h3><div class="links">${links.slice(0, 40).map((l) => `<button data-go="${esc(l)}">${esc(l)}</button>`).join('')}</div>` : '';
+  // Links gibt es nur als Portale in den Räumen, nicht in der Leseansicht (sonst wäre jede Abkürzung ein Klick)
   if (ex.type === 'text' || ex.type === 'intro') {
     const s = ex.type === 'intro' ? a.sections[0] : ex.section;
     const crumb = s === a.sections[0] ? a.displayTitle : (s.parent && s.parent.title !== a.title ? `${a.displayTitle} › ${s.parent.title}` : a.displayTitle);
@@ -475,7 +503,6 @@ function interact(ex, room) {
       return `<p${hl}>${esc(p)}</p>`;
     }).join('');
     if (ex.type === 'intro' && s.facts.length) html += factsTable(s.facts);
-    html += chips(s.links);
   } else if (ex.type === 'facts') {
     html = `<div class="crumb">${esc(a.displayTitle)}</div><h2>${tr('facts')}</h2>${factsTable(ex.facts)}`;
   } else if (ex.type === 'image') {
@@ -493,7 +520,6 @@ function factsTable(facts) {
 }
 function openDetail(html) {
   $('detail-body').innerHTML = html;
-  $('detail-body').querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => travel(b.dataset.go)));
   $('detail').classList.remove('hidden');
   document.exitPointerLock?.();
   const hl = $('detail-body').querySelector('.hl');

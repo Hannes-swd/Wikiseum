@@ -531,6 +531,8 @@ const FIND_T = {"de":"Suche Strecke …","en":"Finding a route …","fr":"Recher
 for (const l of Object.keys(FIND_T)) T[l].findingRoute = FIND_T[l];
 const CONTACT_T = {"de":"Kontakt","en":"Contact","fr":"Contact","es":"Contacto","it":"Contatto","nl":"Contact"};
 for (const l of Object.keys(CONTACT_T)) T[l].contact = CONTACT_T[l];
+const CHAT_T = {"de":["Nachricht … (Enter senden, Esc abbrechen)","Chat"],"en":["Message … (Enter to send, Esc to cancel)","chat"],"fr":["Message … (Entrée pour envoyer, Échap pour annuler)","chat"],"es":["Mensaje … (Intro para enviar, Esc para cancelar)","chat"],"it":["Messaggio … (Invio per inviare, Esc per annullare)","chat"],"nl":["Bericht … (Enter om te sturen, Esc om te annuleren)","chat"]};
+for (const l of Object.keys(CHAT_T)) { T[l].chatPh = CHAT_T[l][0]; T[l].kChat = CHAT_T[l][1]; }
 
 export const LANGS = Object.keys(T);
 const LOCALES = { de: 'de-DE', en: 'en-GB', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', nl: 'nl-NL' };

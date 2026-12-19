@@ -76,6 +76,39 @@ function nameTag(text, admin = false) {
   return s;
 }
 
+// Sprechblase über dem Kopf: weiße Blase, bis zu 3 Zeilen
+function bubble(text) {
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  const font = '500 40px Inter, system-ui, sans-serif';
+  ctx.font = font;
+  const maxW = 560;
+  const words = text.split(/\s+/);
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; } else line = test;
+  }
+  if (line) lines.push(line);
+  if (lines.length > 3) { lines.length = 3; lines[2] = lines[2].replace(/.{0,2}$/, '') + '…'; }
+  const w = Math.min(maxW, Math.max(...lines.map((l) => ctx.measureText(l).width))) + 52;
+  const h = lines.length * 50 + 34 + 18;
+  c.width = Math.ceil(w); c.height = h;
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.beginPath(); ctx.roundRect(0, 0, w, h - 18, 26); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(w / 2 - 14, h - 19); ctx.lineTo(w / 2, h); ctx.lineTo(w / 2 + 14, h - 19); ctx.fill();
+  ctx.font = font; ctx.fillStyle = '#111'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  lines.forEach((l, i) => ctx.fillText(l, w / 2, 17 + 25 + i * 50));
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
+  sp.scale.set(0.0042 * w, 0.0042 * h, 1);
+  sp.center.set(0.5, 0);
+  sp.renderOrder = 6;
+  return sp;
+}
+
 export function createMultiplayer({ scene }) {
   const me = visitorProfile();
   const peers = new Map();
@@ -158,7 +191,7 @@ export function createMultiplayer({ scene }) {
   }
   const clearPeers = () => { for (const id of [...peers.keys()]) removePeer(id); };
 
-  const raceHandlers = [], openHandlers = [];
+  const raceHandlers = [], openHandlers = [], chatHandlers = [];
   let tokenSource = null;
   async function sendAuth() {
     const token = await tokenSource?.().catch(() => null);
@@ -198,6 +231,21 @@ export function createMultiplayer({ scene }) {
         const p = peers.get(m.id);
         const clip = EMOTES[m.k];
         if (p?.actions?.[clip]) { p.emote = clip; fadeTo(p, clip, 0.2); }
+      } else if (m.t === 'chat') {
+        const p = peers.get(m.id);
+        const text = String(m.text || '').slice(0, 120);
+        if (p) {
+          if (p.bubble) { p.group.remove(p.bubble); p.bubble.material.map.dispose(); p.bubble.material.dispose(); }
+          p.bubble = bubble(text);
+          p.bubble.position.y = HEIGHT + 0.55;
+          p.group.add(p.bubble);
+          clearTimeout(p.bubbleTimer);
+          p.bubbleTimer = setTimeout(() => {
+            if (!p.bubble) return;
+            p.group.remove(p.bubble); p.bubble.material.map.dispose(); p.bubble.material.dispose(); p.bubble = null;
+          }, 7000);
+        }
+        for (const f of chatHandlers) f({ name: m.n || p?.name || '?', admin: !!m.ad, text, me: false });
       } else if (m.t === 'bye') removePeer(m.id);
     });
     ws.addEventListener('close', () => {
@@ -233,6 +281,13 @@ export function createMultiplayer({ scene }) {
       hello();
     },
     leave() { if (wing) { send({ t: 'hello', wing: '' }); wing = null; clearPeers(); } },
+    chat(text) {
+      text = String(text || '').trim().slice(0, 120);
+      if (!text) return;
+      send({ t: 'chat', text });
+      for (const f of chatHandlers) f({ name: me.name, admin: false, text, me: true });
+    },
+    onChat(f) { chatHandlers.push(f); },
     emote(k) { if (EMOTES[k]) send({ t: 'e', k }); },
     // Eigene Position, ~10x pro Sekunde, und mindestens jede Sekunde als Lebenszeichen
     sendState(x, z, yaw, speed, h = 0) {
