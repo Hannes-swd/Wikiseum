@@ -9,6 +9,7 @@ import { searchPages, loadArticle, fetchThumbs } from './wiki.js';
 import { attachSuggest } from './suggest.js';
 import { buildLayout, CELL } from './layout.js';
 import { buildWorld } from './world.js';
+import { themeFor } from './themes.js';
 import { createMultiplayer } from './multiplayer.js';
 import { initAccount } from './account.js';
 import { createGame } from './game.js';
@@ -946,23 +947,46 @@ window.__wikiseum = { state, camera, renderer, travel, interact, goBack, pick, m
 // ---------- Start ----------
 // Hintergrund des Startmenüs: wechselt alle paar Sekunden zu einem anderen Flügel
 const BACKDROPS = {
-  de: ['Paris', 'Erster Weltkrieg', 'Mond', 'Schwarzes Loch', 'Eiffelturm', 'Römisches Reich', 'Hauskatze', 'Mona Lisa',
-    'Albert Einstein', 'Pyramiden von Gizeh', 'Vulkan', 'Dinosaurier', 'Internationale Raumstation', 'Tokio',
-    'Wolfgang Amadeus Mozart', 'Saturn (Planet)', 'Amazonas-Regenwald', 'Olympische Spiele', 'Leonardo da Vinci', 'Titanic'],
-  en: ['Paris', 'World War I', 'Moon', 'Black hole', 'Eiffel Tower', 'Roman Empire', 'Cat', 'Mona Lisa',
-    'Albert Einstein', 'Great Pyramid of Giza', 'Volcano', 'Dinosaur', 'International Space Station', 'Tokyo',
-    'Wolfgang Amadeus Mozart', 'Saturn', 'Amazon rainforest', 'Ancient Olympic Games', 'Leonardo da Vinci', 'Titanic'],
+  de: ['Paris', 'Erster Weltkrieg', 'Mond', 'Schwarzes Loch', 'Eiffelturm', 'Römisches Reich', 'Hauskatze',
+    'Albert Einstein', 'Vulkan', 'Dinosaurier', 'Internationale Raumstation', 'Tokio',
+    'Wolfgang Amadeus Mozart', 'Saturn (Planet)', 'Olympische Spiele', 'Leonardo da Vinci', 'Titanic'],
+  en: ['Paris', 'World War I', 'Moon', 'Black hole', 'Eiffel Tower', 'Roman Empire', 'Cat',
+    'Albert Einstein', 'Volcano', 'Dinosaur', 'International Space Station', 'Tokyo',
+    'Wolfgang Amadeus Mozart', 'Saturn', 'Ancient Olympic Games', 'Leonardo da Vinci', 'Titanic'],
 };
 const BACKDROP_SECONDS = 9;
-async function backdropList(lang) {
-  if (BACKDROPS[lang]) return BACKDROPS[lang];
-  try {
-    const url = `https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&prop=langlinks&lllang=${lang}&lllimit=max&titles=${encodeURIComponent(BACKDROPS.en.join('|'))}`;
-    const d = await (await fetch(url)).json();
-    const list = (d.query?.pages || []).map((p) => p.langlinks?.[0]?.title).filter(Boolean);
-    if (list.length >= 4) { BACKDROPS[lang] = list; return list; }
-  } catch {}
-  return null;
+// Die meistgelesenen Artikel des letzten Monats (von Wikimedia), damit der Hintergrund
+// jedes Mal etwas anderes zeigt. Wird pro Sprache und Monat im Browser gespeichert.
+const BACKDROP_MAX = 400;
+const NOT_ARTICLE = /^(Main_Page|Hauptseite|Accueil|Portada|Pagina_principale|Hoofdpagina|Wikipedia|Special|Spezial|-|Cookie_statement|Undefined|XXX.*)$/i;
+const ADULT = /porn|xxx|xvideos|xhamster|hentai|onlyfans|sex|erotic|nude|nackt|Rule_34/i;
+const backdropLoading = {};
+function backdropList(lang) {
+  if (BACKDROPS[lang]?.length > 40) return Promise.resolve(BACKDROPS[lang]);
+  if (backdropLoading[lang]) return backdropLoading[lang];
+  return (backdropLoading[lang] = (async () => {
+    const d = new Date();
+    for (let back = 1; back <= 2; back++) {
+      const m = new Date(d.getFullYear(), d.getMonth() - back, 1);
+      const ym = `${m.getFullYear()}/${String(m.getMonth() + 1).padStart(2, '0')}`;
+      const key = `wikiseum:top:${lang}:${ym}`;
+      try {
+        const cached = JSON.parse(localStorage.getItem(key) || 'null');
+        if (cached?.length) { BACKDROPS[lang] = cached; return cached; }
+        const r = await fetch(`https://wikimedia.org/api/rest_v1/metrics/pageviews/top/${lang}.wikipedia.org/all-access/${ym}/all-days`);
+        if (!r.ok) continue;
+        const items = (await r.json()).items?.[0]?.articles || [];
+        const list = items.map((x) => x.article)
+          .filter((t) => !t.includes(':') && !NOT_ARTICLE.test(t) && !ADULT.test(t) && !/^(List_of|Liste_|Liste_des|Lista_de|Lijst_van|Deaths_in|Todesf|Nekrolog|Nécrologie|Necrologi|Fallecidos|Overleden)/i.test(t))
+          .slice(0, BACKDROP_MAX).map((t) => t.replace(/_/g, ' '));
+        if (list.length < 40) continue;
+        BACKDROPS[lang] = list;
+        try { localStorage.setItem(key, JSON.stringify(list)); } catch {}
+        return list;
+      } catch {}
+    }
+    return BACKDROPS[lang] || null;
+  })());
 }
 async function switchBackdropNow() {
   const list = await backdropList(state.lang);
@@ -975,23 +999,28 @@ async function switchBackdropNow() {
   scheduleBackdrop();
 }
 let backdropTimer = null, backdropNext = null;
+const recentBackdrops = [];
 const backdropActive = () => state.attract && !$('start').classList.contains('hidden');
 function pickBackdrop() {
   const list = BACKDROPS[state.lang] || BACKDROPS.en;
   if (!BACKDROPS[state.lang]) backdropList(state.lang);
-  const current = state.article?.title;
-  let t;
-  do t = list[Math.floor(Math.random() * list.length)]; while (list.length > 1 && t === current);
+  let t, n = 0;
+  do t = list[Math.floor(Math.random() * list.length)]; while (recentBackdrops.includes(t) && ++n < 20);
+  recentBackdrops.push(t); if (recentBackdrops.length > 30) recentBackdrops.shift();
   // schon im Hintergrund laden, damit der Wechsel ohne Wartezeit klappt
   loadArticle(state.lang, t).catch(() => {});
   return t;
 }
-function scheduleBackdrop() {
+function scheduleBackdrop(delay = BACKDROP_SECONDS * 1000) {
   clearTimeout(backdropTimer);
   backdropNext = pickBackdrop();
   backdropTimer = setTimeout(async () => {
     if (!backdropActive() || state.busy) { scheduleBackdrop(); return; }
-    const title = backdropNext;
+    let title = backdropNext;
+    try {
+      const art = await loadArticle(state.lang, title);
+      if (themeFor(art) && Math.random() < 0.9) { scheduleBackdrop(200); return; }
+    } catch { scheduleBackdrop(200); return; }
     $('fade').classList.add('on');
     await new Promise((r) => setTimeout(r, 700));
     if (backdropActive()) {
@@ -1000,7 +1029,7 @@ function scheduleBackdrop() {
     }
     $('fade').classList.remove('on');
     scheduleBackdrop();
-  }, BACKDROP_SECONDS * 1000);
+  }, delay);
 }
 // Beim Laden der Seite immer ins Hauptmenü, auch wenn in der Adresse ein Artikel steht
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
