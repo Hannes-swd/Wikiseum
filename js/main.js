@@ -13,6 +13,7 @@ import { createMultiplayer } from './multiplayer.js';
 import { initAccount } from './account.js';
 import { createGame } from './game.js';
 import { createAdmin } from './admin.js';
+import { createAchievements } from './achievements.js';
 import { t as tr, getLang as uiLang, setLang as setUiLang, applyStatic, onLangChange, LANGS } from './i18n.js';
 
 const hslCss = (c) => `hsl(${Math.round(c.h * 360)}, ${Math.round(c.s * 100)}%, ${Math.round(c.l * 100)}%)`;
@@ -87,6 +88,9 @@ const state = {
   touchMove: { x: 0, y: 0 },
 };
 
+const achievements = createAchievements({ toast: (msg) => toast(msg, 'ok') });
+onLangChange(() => achievements.render());
+
 // ---------- Startbildschirm & Suche ----------
 const searchInput = $('search');
 const sugList = $('suggestions');
@@ -95,6 +99,7 @@ const sugList = $('suggestions');
 let shownPeople = -1;
 function updatePeople() {
   shownPeople = mp.count();
+  if (shownPeople > 0 && !state.attract) achievements.unlock('meet');
   const el = $('where-people');
   el.textContent = shownPeople === 0 ? '' : shownPeople === 1 ? tr('people1') : tr('peopleN', { n: shownPeople });
 }
@@ -188,6 +193,7 @@ onLangChange((lang) => {
 
 // Spielmodi (Wettlauf, Tages-Speedrun)
 const game = createGame({
+  achievements,
   isAdmin: () => isAdmin,
   mp,
   account: () => account,
@@ -261,6 +267,11 @@ async function travel(title, opts = {}) {
     if (state.world) { scene.remove(state.world.group); state.world.dispose(); }
     state.world = world;
     state.hover = null;
+    // Nebel/Hintergrund passend zum Raum-Design
+    const fog = world.theme?.fog;
+    scene.fog.color.set(fog ? fog.color : 0x0e0e10); scene.fog.near = fog ? fog.near : 30; scene.fog.far = fog ? fog.far : 80;
+    scene.background.set(fog ? fog.color : 0x0e0e10);
+    if (world.theme && !backdrop) achievements.unlock('theme:' + world.theme.id);
     state.article = article;
     scene.add(world.group);
     state.x = world.spawn.x; state.z = world.spawn.z; state.yaw = world.spawn.yaw; state.pitch = 0;
@@ -270,8 +281,10 @@ async function travel(title, opts = {}) {
     world.start();
     fetchThumbs(state.lang, world.portalTitles()).then((m) => { if (state.world === world) world.setPortalThumbs(m); });
     if (world.needsLeadImage()) fetchThumbs(state.lang, [article.title]).then((m) => { if (state.world === world) world.leadFallback(m.get(article.title)); });
-    if (!state.warp) state.warp = { dir: 1, t: 1 };
+    if (!state.warp && !backdrop) state.warp = { dir: 1, t: 1 };
     if (backdrop) {
+      // kein Warp-Schleier über dem Startmenü (konnte nach Tab-Wechsel hängen bleiben)
+      if (state.warp) endWarp();
       // Startbildschirm: Halle im Hintergrund, Kamera dreht langsam
       state.attract = true;
       setCaption(article.displayTitle);
@@ -288,6 +301,7 @@ async function travel(title, opts = {}) {
     state.paused = false;
     updateLockUi();
     game.arrive(article, { via: title, back: !!opts.back });
+    if (!backdrop) { achievements.visit(state.lang, article.title); if (opts.color) achievements.unlock('portal1'); }
     if (!fromHash) {
       ignoreHash = true;
       location.hash = `${state.lang}/${encodeURIComponent(article.title)}`;
@@ -389,6 +403,7 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     state.vy = 4.8;
     mp.emote('jump');
+    if (achievements.count('jumps') >= 50) achievements.unlock('jump50');
   }
   const emote = { Digit1: 'wave', Digit2: 'thumbs', Digit3: 'dance', Digit4: 'jump', Digit5: 'yes', Digit6: 'no' }[e.code];
   if (emote && state.world && !state.attract) mp.emote(emote);
@@ -414,7 +429,7 @@ function closeChat() {
 }
 chatInput.addEventListener('keydown', (e) => {
   e.stopPropagation();
-  if (e.key === 'Enter') { mp.chat(chatInput.value); closeChat(); }
+  if (e.key === 'Enter') { if (chatInput.value.trim()) achievements.unlock('chat'); mp.chat(chatInput.value); closeChat(); }
   else if (e.key === 'Escape') closeChat();
 });
 chatInput.addEventListener('blur', () => setTimeout(closeChat, 0));
@@ -539,8 +554,9 @@ $('detail-close').addEventListener('click', () => closeDetail());
 $('detail').addEventListener('click', (e) => { if (e.target === $('detail')) closeDetail(); });
 
 let toastTimer;
-function toast(msg) {
+function toast(msg, kind) {
   $('toast').textContent = msg;
+  $('toast').classList.toggle('ok', kind === 'ok');
   $('toast').classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').classList.add('hidden'), 4500);
@@ -867,6 +883,7 @@ function drawMiniMap() {
 const big = $('bigmap-canvas');
 let bigView = null;
 function toggleBigMap() {
+  achievements.unlock('map');
   if ($('bigmap').classList.contains('hidden')) openBigMap(); else closeBigMap();
 }
 let bigHover = null;
@@ -989,3 +1006,10 @@ function scheduleBackdrop() {
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 showStart();
 backdropList(state.lang).then(() => travel(pickBackdrop(), { push: false, backdrop: true })).then(scheduleBackdrop);
+
+// Beim Zurückkehren zum Tab: hängenden Übergang aufräumen (Browser pausiert Animationen im Hintergrund)
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (!state.busy && state.warp && state.warp.dir > 0) endWarp();
+  if (!state.busy) { $('loading').classList.add('hidden'); if (!backdropActive()) $('fade').classList.remove('on'); }
+});

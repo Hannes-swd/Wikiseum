@@ -34,7 +34,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
  * @param {() => void} o.releaseMouse
  * @param {(msg: string) => void} o.toast
  */
-export function createGame({ mp, account, getLang, enter, showStart, releaseMouse, toast, isAdmin = () => false }) {
+export function createGame({ achievements, mp, account, getLang, enter, showStart, releaseMouse, toast, isAdmin = () => false }) {
   // Name mit Admin-Stern (als HTML)
   const who = (name, admin) => `${admin ? STAR : ''}${esc(name)}`;
   let run = null;   // laufender Lauf
@@ -56,7 +56,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
     }
     $('lobby-code').classList.add('copied');
     setTimeout(() => $('lobby-code').classList.remove('copied'), 1200);
-    toast(t('codeCopied'));
+    toast(t('codeCopied'), 'ok');
   });
 
   // ---------- Ansichten im Startmenü ----------
@@ -395,6 +395,9 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
     $('race-hud').classList.add('hidden');
     releaseMouse();
     lastResult = { ...r, ms, portals };
+    achievements?.unlock('race');
+    if (ms < 120000) achievements?.unlock('fast');
+    if (r.mode === 'daily') achievements?.unlock('daily');
     $('res-kicker').textContent = r.mode === 'daily' ? t('modeDaily') : r.mode === 'duo' ? t('modeDuo') : t('modeSolo');
     $('res-board-wrap').querySelector('.board-head').textContent = r.mode === 'duo' ? t('result') : t('boardToday');
     $('res-title').textContent = `${r.start} → ${r.target}`;
@@ -432,6 +435,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
   }
   function renderDuoResult() {
     if (!lastResult || lastResult.mode !== 'duo') return;
+    if ([...lastResult.opp.values()].length && ![...lastResult.opp.values()].some((o) => o.done && o.ms < lastResult.ms)) achievements?.unlock('win');
     const rows = [{ name: mp.me.name, admin: isAdmin(), ms: lastResult.ms, portals: lastResult.portals, me: true }]
       .concat([...lastResult.opp.values()].filter((o) => o.done).map((o) => ({ name: o.name, admin: o.admin, ms: o.ms, portals: o.portals })))
       .sort((a, b) => a.ms - b.ms);

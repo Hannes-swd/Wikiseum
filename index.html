@@ -149,6 +149,7 @@
               <option value="nl">Nederlands</option>
             </select>
           </label>
+          <button type="button" id="ach-btn" class="ach-btn" title="Erfolge" aria-label="Erfolge"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 4h10v4a5 5 0 0 1-10 0V4z M7 6H4a3 3 0 0 0 3 4 M17 6h3a3 3 0 0 1-3 4 M12 13v4 M8 20h8 M9 20l1-3h4l1 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
         <p class="fine" data-i18n="fine">Texte aus Wikipedia (CC BY-SA 4.0), Bilder aus Wikimedia Commons.</p>
         <p class="fine contact"><span data-i18n="contact">Kontakt</span>: <a href="mailto:contact@hannes-swd.com">contact@hannes-swd.com</a></p>
@@ -246,6 +247,7 @@
   </div>
 
   <div id="toast" class="hidden"></div>
+  <div id="ach-panel" class="hidden"><header><h3 id="ach-title">Erfolge</h3><span id="ach-count"></span><button type="button" id="ach-close" aria-label="×">×</button></header><ul id="ach-list"></ul></div>
 
   <script type="module" src="js/main.js"></script>
 </body>

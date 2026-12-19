@@ -173,7 +173,7 @@ export const isArticleCached = (lang, title) => cache.has(lang + ':' + title);
 async function fetchArticle(lang, title, key) {
 
   const url = `${api(lang)}?action=parse&format=json&formatversion=2&origin=*&redirects=1` +
-    `&prop=text|displaytitle&disableeditsection=1&disabletoc=1&page=${encodeURIComponent(title)}`;
+    `&prop=text|displaytitle|properties&disableeditsection=1&disabletoc=1&page=${encodeURIComponent(title)}`;
   const data = await getJson(url);
   if (data.error) throw new Error(data.error.info || 'Artikel nicht gefunden');
 
@@ -264,7 +264,10 @@ async function fetchArticle(lang, title, key) {
   }
 
   const displayTitle = cleanText(new DOMParser().parseFromString(data.parse.displaytitle || data.parse.title, 'text/html').body) || data.parse.title;
-  const article = { lang, title: data.parse.title, displayTitle, sections: finalSections };
+  // Wikidata-ID (für besondere Raum-Designs); kommt je nach API-Version als Objekt oder Liste
+  const pr = data.parse.properties || {};
+  const qid = (Array.isArray(pr) ? (pr.find((p) => p.name === 'wikibase_item') || {})['*'] : pr.wikibase_item) || null;
+  const article = { lang, title: data.parse.title, displayTitle, qid, sections: finalSections };
   remember(lang + ':' + data.parse.title, Promise.resolve(article));
   return article;
 }

@@ -5,6 +5,7 @@ import { t as tr } from './i18n.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CELL, DIRS } from './layout.js';
 import { hashString } from './rng.js';
+import { themeFor, worldUV } from './themes.js';
 import { floorTexture, glowTexture, panelTexture, labelTexture, captionTexture } from './textures.js';
 
 const T = 0.2;            // Wandstärke pro Seite
@@ -74,9 +75,12 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   const mat = (m) => (disposables.push(m), m);
   const geo = (g) => (disposables.push(g), g);
 
-  const ceilMat = mat(new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 1 }));
-  const lampMat = mat(new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.9, 3.7) }));
-  const gapMat = mat(new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.8 }));
+  // Besonderes Design für bestimmte Artikel (z. B. Backrooms)
+  const themeDef = themeFor(article);
+  const theme = themeDef ? themeDef.build(renderer) : null;
+  const ceilMat = theme ? theme.ceilMat : mat(new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 1 }));
+  const lampMat = theme ? theme.lampMat : mat(new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 3.9, 3.7) }));
+  const gapMat = theme ? theme.baseMat : mat(new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.8 }));
   const frameMat = mat(new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.4, metalness: 0.3 }));
   const matteMat = mat(new THREE.MeshStandardMaterial({ color: 0xf7f7f5, roughness: 0.9 }));
   const panelBackMat = mat(new THREE.MeshStandardMaterial({ color: 0xf5f5f3, roughness: 0.6 }));
@@ -105,7 +109,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   for (const room of rooms) {
     if (!room.cells.length) continue;
     const c = room.color;
-    const dark = room.kind === 'corridor' || room.kind === 'gallery';
+    const dark = !theme && (room.kind === 'corridor' || room.kind === 'gallery');
     room.dark = dark;
     room.h = room.kind === 'hall' ? HALL_H : ROOM_H;
     // Akzentfarbe nur für Typografie (gedeckt), Wände und Licht bleiben neutral
@@ -116,6 +120,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     const fk = dark ? 'dark' : room.kind === 'hall' ? 'stone' : 'concrete';
     room.floorMat = mat(new THREE.MeshStandardMaterial({ map: floorTexture(fk, renderer), roughness: dark ? 0.3 : 0.45, color: 0xffffff }));
     room.ledMat = dark ? mat(new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.15, 2.05) })) : null;
+    if (theme) { room.wallMat = theme.wallMat; room.floorMat = theme.floorMat; }
     room.slots = [];
   }
 
@@ -486,6 +491,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   // ---------- Geometrie zusammenführen ----------
   for (const [m, geos] of geoBuckets) {
     const merged = mergeGeometries(geos, false);
+    if (m.userData.uvScale) worldUV(merged, m.userData.uvScale);
     geos.forEach((g) => g.dispose());
     const mm = new THREE.Mesh(merged, m);
     group.add(mm);
@@ -533,6 +539,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   let hovered = null;
   function update(dt, t) {
     timeU.value = t;
+    if (theme && theme.tick) theme.tick(dt, t);
     // Hover: Tafeln/Bilder kommen leicht nach vorn, Portale leuchten auf
     for (const r of animated) {
       const target = r === hovered ? 1 : 0;
@@ -586,6 +593,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
 
   const world = {
     group, colliders, interactives, rooms, layout, roomAt, portals, player: null,
+    theme: themeDef ? { id: themeDef.id, fog: themeDef.fog } : null,
     pickables: [...interactives, ...occluders],
     leadFallback: (u) => leadFallback && leadFallback(u),
     needsLeadImage: () => !!leadFallback,
@@ -599,6 +607,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
       disposed = true;
       for (const L of lazies) L.tex && L.tex.dispose();
       for (const d of disposables) d.dispose && d.dispose();
+      if (theme) theme.dispose();
     },
   };
   return world;
