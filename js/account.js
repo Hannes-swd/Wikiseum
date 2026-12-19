@@ -8,13 +8,13 @@ function frontendApi(pk) {
   try { return atob(pk.split('_').slice(2).join('_')).replace(/\$$/, ''); } catch { return null; }
 }
 
-function loadScript(src, pk) {
+function loadScript(src, pk = null) {
   return new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = src;
     s.async = true;
     s.crossOrigin = 'anonymous';
-    s.setAttribute('data-clerk-publishable-key', pk);
+    if (pk) s.setAttribute('data-clerk-publishable-key', pk);
     s.onload = resolve;
     s.onerror = reject;
     document.head.appendChild(s);
@@ -36,11 +36,15 @@ export async function initAccount({ getName, setName, onChange }) {
   const host = pk && frontendApi(pk);
   if (!host) return { available: false };
 
-  await loadScript(`https://${host}/npm/@clerk/clerk-js@5/dist/clerk.browser.js`, pk);
+  // Clerk Core 3: clerk-js@6 (Logik) und @clerk/ui@1 (Anmeldefenster) sind getrennte Pakete
+  await Promise.all([
+    loadScript(`https://${host}/npm/@clerk/clerk-js@6/dist/clerk.browser.js`, pk),
+    loadScript(`https://${host}/npm/@clerk/ui@1/dist/ui.browser.js`),
+  ]);
   clerk = window.Clerk;
   let localization;
-  try { localization = (await import('https://cdn.jsdelivr.net/npm/@clerk/localizations@3/+esm')).deDE; } catch { localization = undefined; }
-  await clerk.load({ localization });
+  try { localization = (await import('https://cdn.jsdelivr.net/npm/@clerk/localizations@4/+esm')).deDE; } catch { localization = undefined; }
+  await clerk.load({ localization, ui: { ClerkUI: window.__internal_ClerkUICtor } });
 
   const sync = async () => {
     const u = clerk.user;
