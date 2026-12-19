@@ -179,6 +179,13 @@ function enterMuseum(title) {
   travel(title, { push: false });
 }
 
+// Schild unten rechts im Startmenü: welcher Flügel gerade im Hintergrund zu sehen ist
+function setCaption(title) {
+  const el = $('start-caption');
+  el.innerHTML = '<span class="cap-kicker">Im Hintergrund</span><span class="cap-title"></span>';
+  el.querySelector('.cap-title').textContent = title;
+}
+
 function showStart() {
   document.exitPointerLock?.();
   if (typeof scheduleBackdrop === 'function' && state.world) setTimeout(scheduleBackdrop, 0);
@@ -186,7 +193,7 @@ function showStart() {
   state.attract = true;
   mp.leave();
   updatePeople();
-  if (state.article) $('start-caption').textContent = `Im Hintergrund: Flügel „${state.article.displayTitle}“`;
+  if (state.article) setCaption(state.article.displayTitle);
   $('start').classList.remove('hidden');
   $('hud').classList.add('hidden');
   searchInput.focus();
@@ -240,7 +247,7 @@ async function travel(title, opts = {}) {
     if (backdrop) {
       // Startbildschirm: Halle im Hintergrund, Kamera dreht langsam
       state.attract = true;
-      $('start-caption').textContent = `Im Hintergrund: Flügel „${article.displayTitle}“`;
+      setCaption(article.displayTitle);
       return;
     }
     state.attract = false;
