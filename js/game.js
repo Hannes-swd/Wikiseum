@@ -81,7 +81,15 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
   $('race-random').addEventListener('click', async () => {
     try {
       const lang = getLang();
-      const [a, b] = await Promise.all([randomTitle(lang), randomTitle(lang)]);
+      const btn = $('race-random');
+      btn.disabled = true; btn.dataset.label = btn.dataset.label || btn.textContent; btn.textContent = t('findingRoute');
+      let a, b;
+      try {
+        const r = await fetch(`/api/game?a=random&lang=${lang}`).then((x) => (x.ok ? x.json() : null));
+        if (r?.start) { a = r.start; b = r.target; }
+      } finally { btn.disabled = false; btn.textContent = btn.dataset.label; }
+      // Server nicht erreichbar: zwei zufällige Artikel wie früher
+      if (!a) [a, b] = await Promise.all([randomTitle(lang), randomTitle(lang)]);
       $('race-start').value = a; $('race-target').value = b;
       const [pa, pb] = await Promise.all([pageInfo(lang, a), pageInfo(lang, b)]);
       showPicked('race-start', pa || { title: a, desc: '', thumb: '' });

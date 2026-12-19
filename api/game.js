@@ -4,7 +4,8 @@
 //   POST /api/game?a=finish {runId, steps, name} -> Weg prüfen, Zeit eintragen
 import { randomUUID } from 'crypto';
 import { today } from '../lib/daily.js';
-import { currentRoute } from '../lib/route.js';
+import { currentRoute, routeIn } from '../lib/route.js';
+import { generateRoute } from '../lib/routegen.js';
 import { isAdmin } from '../lib/admin.js';
 import { send, readBody, bearer } from '../lib/http.js';
 import { checkPath } from '../lib/wikicheck.js';
@@ -39,6 +40,18 @@ export default async function handler(req, res) {
       const mine = uid ? await hget(boardKey(route), uid) : null;
       const { lang, date, start, target, en, custom } = route;
       return send(res, 200, { lang, date, start, target, en, custom, board: await board(route), mine: mine && { ms: mine.ms, portals: mine.portals }, persistent });
+    }
+
+    // Zufällige Strecke für den Wettlauf (gleicher Generator wie beim Tages-Speedrun)
+    if (req.method === 'GET' && a === 'random') {
+      const lang = url.searchParams.get('lang') || 'en';
+      for (let i = 0; i < 3; i++) {
+        const r = await generateRoute(`race|${randomUUID()}`, today()).catch(() => null);
+        if (!r) continue;
+        const t = await routeIn(lang, r.start, r.target);
+        if (t) return send(res, 200, { lang, ...t, en: { start: r.start, target: r.target } });
+      }
+      return send(res, 503, { code: 'server', error: 'Keine Strecke gefunden' });
     }
 
     if (req.method !== 'POST') return send(res, 405, { code: 'server', error: 'Nicht erlaubt' });
