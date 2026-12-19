@@ -274,6 +274,8 @@ function goBack() {
 
 $('btn-mainmenu').addEventListener('click', () => { state.paused = false; updateLockUi(); showStart(); });
 $('btn-resume').addEventListener('click', resume);
+// Lauf abbrechen: zurück ins Startmenü
+$('btn-abort').addEventListener('click', () => { game.abort(); state.paused = false; updateLockUi(); showStart(); });
 $('btn-map').addEventListener('click', () => { state.paused = false; updateLockUi(); openBigMap(); });
 $('btn-menu').addEventListener('click', () => { state.paused = true; updateLockUi(); });
 // Klick neben das Menü: weiterspielen
@@ -324,7 +326,10 @@ function updateLockUi() {
   const show = pauseVisible();
   $('pause').classList.toggle('hidden', !show);
   $('btn-menu').classList.toggle('hidden', !isTouch || show || $('hud').classList.contains('hidden'));
-  $('pause-kicker').textContent = state.wasLocked ? 'Pause' : 'Flügel';
+  let racing = false;
+  try { racing = game.running(); } catch { /* Spielmodi noch nicht bereit */ }
+  $('btn-abort').classList.toggle('hidden', !racing);
+  $('pause-kicker').textContent = racing ? 'Wettlauf läuft' : state.wasLocked ? 'Pause' : 'Flügel';
   $('btn-resume').textContent = state.wasLocked ? 'Weiter' : 'Betreten';
 }
 document.addEventListener('mousemove', (e) => {

@@ -257,3 +257,4 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 .picked .page-row img, .picked .page-row .ph { width: 38px; height: 38px; background: #d9d8d4; }
 .picked .pr-text b { font-size: 14px; }
 .picked.wrong .page-row { background: #f3dcd6; }
+#btn-abort span { color: #b3261e; }
