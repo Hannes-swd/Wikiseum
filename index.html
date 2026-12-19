@@ -36,13 +36,14 @@
         <ul id="suggestions"></ul>
       </form>
 
-      <nav class="directory modes" aria-label="Spielmodi">
+      <nav class="directory modes" aria-label="Spielmodi" data-i18n-aria="modes">
         <div class="dir-head" data-i18n="modes">Spielmodi</div>
         <button type="button" id="mode-race"><span><b data-i18n="race">Wettlauf</b><small data-i18n="raceTeaser">Vom Start zum Ziel, nur über Portale. Allein oder zu zweit.</small></span><i>→</i></button>
-        <button type="button" id="mode-daily"><span><b data-i18n="daily">Tages-Speedrun</b><small id="daily-teaser">Heute für alle dieselbe Strecke, mit Bestenliste.</small></span><i>→</i></button>
+        <button type="button" id="mode-daily"><span><b data-i18n="daily">Tages-Speedrun</b><small id="daily-teaser" data-i18n="dailyTeaser">Heute für alle dieselbe Strecke, mit Bestenliste.</small></span><i>→</i></button>
+        <button type="button" id="mode-admin" class="hidden"><span><b><span class="admin-star">★</span> <span data-i18n="admin">Admin</span></b><small data-i18n="adminTeaser">Admins verwalten, Tagesstrecke ändern.</small></span><i>→</i></button>
       </nav>
 
-      <section class="account" aria-label="Konto">
+      <section class="account" aria-label="Konto" data-i18n-aria="account">
         <div class="dir-head acc-head"><span data-i18n="account">Konto</span><span id="acc-status">Gast</span></div>
         <label class="acc-name"><span data-i18n="name">Name</span>
           <input id="name" type="text" maxlength="24" autocomplete="nickname" spellcheck="false" />
@@ -95,6 +96,24 @@
           <button type="button" id="lobby-go" class="resume" disabled data-i18n="go">Los</button>
           <button type="button" id="lobby-leave" class="link-btn" data-i18n="leaveRoom">Raum verlassen</button>
         </div>
+      </div>
+
+      <!-- Admin -->
+      <div id="view-admin" class="view mode-view hidden">
+        <button type="button" class="back-link" data-home data-i18n="back">← Zurück</button>
+        <h2 class="mode-title"><span class="admin-star">★</span> <span data-i18n="admin">Admin</span></h2>
+        <p class="mode-sub" data-i18n="adminSub">Hier legst du die Strecke des Tages-Speedruns fest und verwaltest die Admins.</p>
+
+        <div class="dir-head board-head" data-i18n="dailyRoutes">Tagesstrecke heute</div>
+        <div id="admin-routes"></div>
+
+        <div class="dir-head board-head" data-i18n="admins">Admins</div>
+        <ul id="admin-list" class="admin-list"></ul>
+        <div class="search-row code-row admin-add">
+          <input id="admin-email" type="email" autocomplete="off" spellcheck="false" placeholder="E-Mail-Adresse" data-i18n-ph="emailPh" />
+          <button type="button" id="admin-add" data-i18n="add">Hinzufügen</button>
+        </div>
+        <p id="admin-note" class="acc-note"></p>
       </div>
 
       <!-- Tages-Speedrun -->

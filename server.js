@@ -23,6 +23,7 @@ const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);
   if (p === '/api/config') return configHandler(req, res);
   if (p === '/api/game') return import('./api/game.js').then((m) => m.default(req, res));
+  if (p === '/api/admin') return import('./api/admin.js').then((m) => m.default(req, res));
   // keine versteckten Dateien (.env.local) und keinen Server-Code ausliefern
   if (/\/\.|^\/(node_modules|lib|api)\//.test(p)) { res.writeHead(404); return res.end('Nicht gefunden'); }
   if (p === '/') p = '/index.html';

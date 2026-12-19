@@ -42,18 +42,32 @@ function groundSpeed(gltf, name) {
   return n ? sum / n : 1;
 }
 
-function nameTag(text) {
+// Admin-Symbol: kleiner goldener Stern vor dem Namen
+export const ADMIN_COLOR = '#f2b705';
+function nameTag(text, admin = false) {
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
   const font = '600 44px Inter, system-ui, sans-serif';
   ctx.font = font;
-  const w = Math.ceil(ctx.measureText(text).width) + 48;
+  const star = admin ? 46 : 0;
+  const tw = Math.ceil(ctx.measureText(text).width);
+  const w = tw + 48 + star;
   c.width = w; c.height = 76;
   ctx.font = font;
   ctx.fillStyle = 'rgba(17,17,17,0.78)';
   ctx.beginPath(); ctx.roundRect(0, 0, w, 76, 38); ctx.fill();
+  if (admin) {
+    ctx.fillStyle = ADMIN_COLOR;
+    ctx.beginPath();
+    const cx = 24 + 17, cy = 38;
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 7.5 : 17, a = -Math.PI / 2 + i * Math.PI / 5;
+      ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    }
+    ctx.fill();
+  }
   ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(text, w / 2, 40);
+  ctx.fillText(text, star + (w - star) / 2, 40);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
@@ -122,10 +136,10 @@ export function createMultiplayer({ scene }) {
 
   function addPeer(m) {
     const group = new THREE.Group();
-    const p = { id: m.id, name: m.n, color: m.c, group, x: m.x, z: m.z, ty: m.y, face: m.y + Math.PI,
+    const p = { id: m.id, name: m.n, admin: !!m.ad, color: m.c, group, x: m.x, z: m.z, ty: m.y, face: m.y + Math.PI,
       h: 0, snaps: [], offset: Infinity, vx: 0, vz: 0, spd: 0, emote: null, last: performance.now(), body: null };
     group.position.set(m.x, 0, m.z);
-    p.tag = nameTag(m.n);
+    p.tag = nameTag(m.n, !!m.ad);
     p.tag.position.y = HEIGHT + 0.32;
     group.add(p.tag);
     scene.add(group);
@@ -145,13 +159,18 @@ export function createMultiplayer({ scene }) {
   const clearPeers = () => { for (const id of [...peers.keys()]) removePeer(id); };
 
   const raceHandlers = [], openHandlers = [];
+  let tokenSource = null;
+  async function sendAuth() {
+    const token = await tokenSource?.().catch(() => null);
+    if (token) send({ t: 'auth', token });
+  }
   function send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); }
   function hello() { if (wing) send({ t: 'hello', wing, name: me.name, color: me.color }); lastSent = ''; }
 
   function connect() {
     const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`;
     try { ws = new WebSocket(url); } catch { return; }
-    ws.addEventListener('open', () => { delay = 800; hello(); for (const f of openHandlers) f(); });
+    ws.addEventListener('open', () => { delay = 800; hello(); sendAuth(); for (const f of openHandlers) f(); });
     ws.addEventListener('message', (e) => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'welcome') { myId = m.id; return; }
@@ -159,12 +178,12 @@ export function createMultiplayer({ scene }) {
       if (m.wing !== wing || m.id === myId) return;
       if (m.t === 's') {
         const p = peers.get(m.id) || addPeer(m);
-        if (m.n && m.n !== p.name) {
-          // Umbenannt: neues Namensschild
-          p.name = m.n;
+        if ((m.n && m.n !== p.name) || !!m.ad !== p.admin) {
+          // Umbenannt oder Admin geworden: neues Namensschild
+          p.name = m.n || p.name; p.admin = !!m.ad;
           p.group.remove(p.tag);
           p.tag.material.map.dispose(); p.tag.material.dispose();
-          p.tag = nameTag(m.n);
+          p.tag = nameTag(p.name, p.admin);
           p.tag.position.y = HEIGHT + 0.32;
           p.group.add(p.tag);
         }
@@ -196,6 +215,8 @@ export function createMultiplayer({ scene }) {
     onRace(f) { raceHandlers.push(f); },
     onOpen(f) { openHandlers.push(f); },
     sendRaw(obj) { send(obj); },
+    // Konto: Token-Quelle setzen und sofort melden (für das Admin-Symbol)
+    setAuth(fn) { tokenSource = fn; sendAuth(); },
     connected: () => !!ws && ws.readyState === 1,
     myId: () => myId,
     // Neuer Flügel (Artikel + Sprache + Seed)

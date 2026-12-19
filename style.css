@@ -259,3 +259,21 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 .picked.wrong .page-row { background: #f3dcd6; }
 #btn-abort span { color: #b3261e; }
 .modes button b { font-weight: inherit; }
+
+/* ---------- Admin ---------- */
+.admin-star { color: #f2b705; font-style: normal; }
+.admin-route { margin-top: 18px; padding-bottom: 18px; border-bottom: 1px solid #d9d8d4; }
+.admin-route h4 { margin: 0; display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; font-weight: 700; }
+.admin-route h4 small { font-size: 12px; font-weight: 500; color: #8a8a90; }
+.admin-route .route-fields { margin-top: 10px; gap: 12px; }
+.admin-route .field input { font-size: 19px; }
+.admin-route .actions { display: flex; gap: 16px; align-items: center; margin-top: 12px; }
+.admin-route .actions .resume { margin-top: 0; width: auto; padding: 10px 18px; font-size: 14px; }
+.admin-list { list-style: none; margin: 4px 0 0; padding: 0; }
+.admin-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #d9d8d4; font-size: 14px; }
+.admin-list li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-list li small { color: #8a8a90; flex: none; }
+.admin-list button { flex: none; background: none; border: 0; padding: 0; font-size: 13px; font-weight: 600; color: #b3261e; }
+.admin-add { margin-top: 14px; }
+.admin-add input { font-size: 18px !important; letter-spacing: 0 !important; text-transform: none !important; font-weight: 600 !important; }
+.text-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: #55555b; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }

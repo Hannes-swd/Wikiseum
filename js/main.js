@@ -12,6 +12,7 @@ import { buildWorld } from './world.js';
 import { createMultiplayer } from './multiplayer.js';
 import { initAccount } from './account.js';
 import { createGame } from './game.js';
+import { createAdmin } from './admin.js';
 import { t as tr, getLang as uiLang, setLang as setUiLang, applyStatic, onLangChange, LANGS } from './i18n.js';
 
 const hslCss = (c) => `hsl(${Math.round(c.h * 360)}, ${Math.round(c.s * 100)}%, ${Math.round(c.l * 100)}%)`;
@@ -101,9 +102,11 @@ function updatePeople() {
 // Konto: als Gast nur ein Name im Browser; angemeldet wird der Name im Konto gespeichert
 let account = null;
 let accInfo = { signedIn: false };
+let isAdmin = false;
 function renderAccount() {
   const { signedIn, email } = accInfo;
   $('acc-status').textContent = signedIn ? email || tr('signedIn') : tr('guest');
+  if (signedIn && isAdmin) $('acc-status').insertAdjacentHTML('afterbegin', '<span class="admin-star" title="Admin">★</span> ');
   $('acc-note').textContent = signedIn ? tr('accNoteUser') : tr('accNoteGuest');
   $('btn-login').textContent = signedIn ? tr('logout') : tr('login');
 }
@@ -120,12 +123,17 @@ function renderAccount() {
     onChange: (info) => {
       accInfo = info;
       renderAccount();
-      setTimeout(() => game?.refreshAccount(), 0);
+      setTimeout(() => {
+        game?.refreshAccount();
+        if (account) { admin.refresh(info.signedIn); mp.setAuth(info.signedIn ? account.getToken : null); }
+      }, 0);
     },
   }).then((acc) => {
     if (!acc.available) return;
     account = acc;
     btn.classList.remove('hidden');
+    admin.refresh(acc.signedIn());
+    if (acc.signedIn()) mp.setAuth(acc.getToken);
     btn.addEventListener('click', () => (acc.signedIn() ? acc.signOut() : acc.signIn()));
   }).catch((e) => console.warn('Anmeldung nicht verfügbar', e));
 }
@@ -150,6 +158,14 @@ $('search-form').addEventListener('submit', async (e) => {
   try { const r = await searchPages(state.lang, q); if (r.length) t = r[0].title; } catch { /* direkt versuchen */ }
   enterMuseum(t);
 });
+// ---------- Admin ----------
+const admin = createAdmin({
+  account: () => account,
+  toast,
+  onAdminChange: (a) => { isAdmin = a; renderAccount(); },
+});
+$('mode-admin').addEventListener('click', () => admin.open());
+
 // ---------- Sprache ----------
 // Die Auswahl unten im Startmenü stellt Wikipedia und Oberfläche zugleich um.
 $('lang').value = uiLang();
@@ -164,6 +180,7 @@ onLangChange((lang) => {
   updateLockUi();
   account?.setLanguage?.(lang);
   game.refreshLang();
+  admin.rerender();
   if (state.article && state.attract) setCaption(state.article.displayTitle);
   // Hintergrund sofort in der neuen Sprache zeigen
   if (state.attract && typeof switchBackdropNow === 'function') switchBackdropNow();

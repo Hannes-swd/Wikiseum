@@ -20,6 +20,7 @@ export function fmtTime(ms) {
   return `${m}:${rest < 10 ? '0' : ''}${rest.toFixed(1)}`;
 }
 const plural = (n) => portalsText(n);
+const STAR = '<span class="admin-star" title="Admin">★</span> ';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /**
@@ -40,13 +41,14 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
 
   // ---------- Ansichten im Startmenü ----------
   function showView(name) {
-    for (const v of ['home', 'race', 'daily']) $(`view-${v}`).classList.toggle('hidden', v !== name);
+    for (const v of ['home', 'race', 'daily', 'admin']) $(`view-${v}`).classList.toggle('hidden', v !== name);
     $('start').querySelector('.start-panel').scrollTop = 0;
     if (name === 'daily') loadDaily();
   }
   document.querySelectorAll('[data-home]').forEach((b) => b.addEventListener('click', () => { leaveRoom(); showView('home'); }));
   $('mode-race').addEventListener('click', () => { showView('race'); updateDuoNote(); });
   $('mode-daily').addEventListener('click', () => showView('daily'));
+  $('mode-admin').addEventListener('click', () => showView('admin'));
 
   // ---------- Wettlauf: Eingabe ----------
   // Gewählte echte Seite unter dem Feld zeigen
@@ -182,7 +184,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
     $('lobby-code').textContent = room.code;
     $('lobby-route').textContent = room.route ? `${room.route.start} → ${room.route.target}` : t('waitRoute');
     const players = [`<li>${esc(mp.me.name)} <small>${t('you')}${room.host ? ', ' + t('host') : ''}</small></li>`]
-      .concat([...room.others.values()].map((o) => `<li>${esc(o.name)} <small>${o.host ? t('host') : t('present')}</small></li>`));
+      .concat([...room.others.values()].map((o) => `<li>${o.admin ? STAR : ''}${esc(o.name)} <small>${o.host ? t('host') : t('present')}</small></li>`));
     $('lobby-players').innerHTML = players.join('');
     const n = room.others.size;
     $('lobby-note').textContent = !room.joined ? t('connecting')
@@ -205,7 +207,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
     if (m.t === 'r-ok') { room.joined = true; room.myId = m.id; renderLobby(); sendInfo(); return; }
     if (m.race !== room.code) return;
     if (m.t === 'r-hi') {
-      if (!room.others.has(m.id)) room.others.set(m.id, { name: m.name, host: false });
+      if (!room.others.has(m.id)) room.others.set(m.id, { name: m.name, host: false, admin: !!m.ad });
       sendInfo();
       // als Gast: sich dem Gastgeber vorstellen
       if (!room.host) mp.sendRaw({ t: 'r-msg', k: 'ready', d: {} });
@@ -217,7 +219,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
       renderLobby();
     } else if (m.t === 'r-msg') {
       const o = room.others.get(m.id) || { name: m.name };
-      room.others.set(m.id, { ...o, name: m.name, host: o.host || (m.k === 'info' && m.d.host) });
+      room.others.set(m.id, { ...o, name: m.name, admin: !!m.ad, host: o.host || (m.k === 'info' && m.d.host) });
       if (m.k === 'info' && !room.host) {
         room.route = { start: String(m.d.start || ''), target: String(m.d.target || ''), lang: String(m.d.lang || 'de') };
       } else if (m.k === 'start' && !room.host && !run) {
@@ -284,7 +286,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
     tbody.innerHTML = list.slice(0, 50).map((e, i) => {
       const me = !marked && mine && e.ms === mine.ms && e.portals === mine.portals && e.name === mp.me.name;
       if (me) marked = true;
-      return `<tr${me ? ' class="me"' : ''}><td>${i + 1}</td><td>${esc(e.name)}</td><td>${e.portals}</td><td>${fmtTime(e.ms)}</td></tr>`;
+      return `<tr${me ? ' class="me"' : ''}><td>${i + 1}</td><td>${e.admin ? STAR : ''}${esc(e.name)}</td><td>${e.portals}</td><td>${fmtTime(e.ms)}</td></tr>`;
     }).join('');
   }
   $('daily-go').addEventListener('click', async () => {
