@@ -1,11 +1,12 @@
 // Admin-Seite im Startmenü: Tagesstrecke ändern, Admins hinzufügen und entfernen.
 import { t } from './i18n.js';
-import { attachSuggest } from './suggest.js';
+import { attachSuggest, pageRow } from './suggest.js';
+import { pageInfo } from './wiki.js';
+import { getLang } from './i18n.js';
 import { serverError } from './game.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const LANG_NAMES = { de: 'Deutsch', en: 'English' };
 
 export function createAdmin({ account, toast, onAdminChange }) {
   let admin = false;
@@ -40,41 +41,67 @@ export function createAdmin({ account, toast, onAdminChange }) {
 
   async function load() {
     note(t('checking'));
-    try { data = await call('list'); note(''); } catch (e) { note(e.message, true); return; }
+    try { data = await call(`list&lang=${getLang()}`); note(''); } catch (e) { note(e.message, true); return; }
     render();
+  }
+
+  // Feld mit Vorschlägen: gewählt werden kann nur eine echte Wikipedia-Seite
+  const picked = {};
+  function pickedBox(box, key, page, q) {
+    const el = box.querySelector(`.ar-${key}-picked`);
+    picked[key] = page;
+    el.classList.toggle('wrong', !page && !!q);
+    el.innerHTML = page ? pageRow(page)
+      : q ? `<div class="page-row"><span class="ph">?</span><span class="pr-text"><b>${esc(t('notPageCard', { q }))}</b><small>${esc(t('pickSuggestion'))}</small></span></div>` : '';
+  }
+  function wireField(box, key, lang) {
+    const input = box.querySelector(`.ar-${key}`);
+    attachSuggest(input, { list: box.querySelector(`.ar-${key}-sug`), getLang: () => lang, onPick: (p) => { input.value = p.title; pickedBox(box, key, p); } });
+    input.addEventListener('input', () => { if (picked[key]?.title !== input.value) pickedBox(box, key, null); });
+    input.addEventListener('change', async () => {
+      await new Promise((r) => setTimeout(r, 200));
+      const q = input.value.trim();
+      if (!q || picked[key]?.title === q) return;
+      const p = await pageInfo(lang, q).catch(() => null);
+      if (input.value.trim() !== q) return;
+      if (p && !p.missing) { input.value = p.title; pickedBox(box, key, p); } else pickedBox(box, key, null, q);
+    });
+    // aktuelle Strecke gleich als Karte zeigen
+    if (input.value) pageInfo(lang, input.value).then((p) => { if (p && input.value === p.title) pickedBox(box, key, p); }).catch(() => {});
   }
 
   function render() {
     if (!data) return;
-    // Tagesstrecken (eine pro Sprache)
-    $('admin-routes').innerHTML = Object.entries(data.routes).map(([lang, r]) => `
-      <div class="admin-route" data-lang="${lang}">
-        <h4>${esc(LANG_NAMES[lang] || lang)} <small>${r.custom ? esc(t('routeCustom')) : esc(t('routeAuto'))}</small></h4>
+    const r = data.route;
+    const lang = r.lang;
+    $('admin-routes').innerHTML = `
+      <div class="admin-route">
+        <h4>${esc(t('routeAll'))} <small>${r.custom ? esc(t('routeCustom')) : esc(t('routeAuto'))}</small></h4>
         <div class="route-fields">
-          <label class="field"><span>${esc(t('start'))}</span><div class="field-wrap"><input class="ar-start" value="${esc(r.start)}" autocomplete="off" spellcheck="false" /><ul class="sug-list hidden"></ul></div></label>
-          <label class="field"><span>${esc(t('target'))}</span><div class="field-wrap"><input class="ar-target" value="${esc(r.target)}" autocomplete="off" spellcheck="false" /><ul class="sug-list hidden"></ul></div></label>
+          <label class="field"><span>${esc(t('start'))}</span><div class="field-wrap"><input class="ar-start" value="${esc(r.start)}" autocomplete="off" spellcheck="false" /><ul class="sug-list hidden ar-start-sug"></ul></div><div class="picked ar-start-picked"></div></label>
+          <label class="field"><span>${esc(t('target'))}</span><div class="field-wrap"><input class="ar-target" value="${esc(r.target)}" autocomplete="off" spellcheck="false" /><ul class="sug-list hidden ar-target-sug"></ul></div><div class="picked ar-target-picked"></div></label>
         </div>
+        <p class="acc-note">${esc(t('routeAllNote', { start: r.en.start, target: r.en.target }))}</p>
         <div class="actions">
           <button type="button" class="resume ar-save">${esc(t('save'))}</button>
           ${r.custom ? `<button type="button" class="text-btn ar-reset">${esc(t('routeReset', { start: r.auto.start, target: r.auto.target }))}</button>` : ''}
         </div>
-      </div>`).join('');
-    for (const box of $('admin-routes').querySelectorAll('.admin-route')) {
-      const lang = box.dataset.lang;
-      for (const input of box.querySelectorAll('input')) {
-        attachSuggest(input, { list: input.nextElementSibling, getLang: () => lang, onPick: (p) => { input.value = p.title; } });
-      }
-      box.querySelector('.ar-save').addEventListener('click', async () => {
-        const start = box.querySelector('.ar-start').value.trim(), target = box.querySelector('.ar-target').value.trim();
-        if (!start || !target) { toast(t('needRoute')); return; }
-        try { await call('route', { lang, start, target }); toast(t('routeSaved')); await load(); }
-        catch (e) { note(e.message, true); }
-      });
-      box.querySelector('.ar-reset')?.addEventListener('click', async () => {
-        try { await call('reset', { lang }); toast(t('routeSaved')); await load(); }
-        catch (e) { note(e.message, true); }
-      });
-    }
+      </div>`;
+    const box = $('admin-routes').querySelector('.admin-route');
+    for (const k of Object.keys(picked)) delete picked[k];
+    wireField(box, 'start', lang);
+    wireField(box, 'target', lang);
+    box.querySelector('.ar-save').addEventListener('click', async () => {
+      const start = box.querySelector('.ar-start').value.trim(), target = box.querySelector('.ar-target').value.trim();
+      if (!start || !target) { toast(t('needRoute')); return; }
+      if (!picked.start || !picked.target) { toast(t('pickSuggestion')); return; }
+      try { await call('route', { lang, start: picked.start.title, target: picked.target.title }); toast(t('routeSaved')); await load(); }
+      catch (e) { note(e.message, true); }
+    });
+    box.querySelector('.ar-reset')?.addEventListener('click', async () => {
+      try { await call('reset', { lang }); toast(t('routeSaved')); await load(); }
+      catch (e) { note(e.message, true); }
+    });
     // Admins
     $('admin-list').innerHTML = data.admins.map((a) => `
       <li><span><span class="admin-star">★</span> ${esc(a.email)}</span>
@@ -98,7 +125,7 @@ export function createAdmin({ account, toast, onAdminChange }) {
   return {
     refresh,
     open: load,
-    rerender: render,
+    rerender: () => { if (data && !$('view-admin').classList.contains('hidden')) load(); else render(); },
     isAdmin: () => admin,
   };
 }

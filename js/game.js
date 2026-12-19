@@ -259,7 +259,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
 
   // ---------- Tages-Speedrun ----------
   let daily = null;
-  const dailyLang = () => (getLang() === 'de' ? 'de' : 'en');
+  const dailyLang = () => getLang();
   async function loadDaily() {
     $('daily-note').textContent = '';
     try {
@@ -286,7 +286,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
     tbody.innerHTML = list.slice(0, 50).map((e, i) => {
       const me = !marked && mine && e.ms === mine.ms && e.portals === mine.portals && e.name === mp.me.name;
       if (me) marked = true;
-      return `<tr${me ? ' class="me"' : ''}><td>${i + 1}</td><td>${e.admin ? STAR : ''}${esc(e.name)}</td><td>${e.portals}</td><td>${fmtTime(e.ms)}</td></tr>`;
+      return `<tr${me ? ' class="me"' : ''}><td>${i + 1}</td><td>${e.admin ? STAR : ''}${esc(e.name)}${e.lang ? ` <small class="lang-tag">${esc(e.lang.toUpperCase())}</small>` : ''}</td><td>${e.portals}</td><td>${fmtTime(e.ms)}</td></tr>`;
     }).join('');
   }
   $('daily-go').addEventListener('click', async () => {

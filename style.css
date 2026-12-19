@@ -277,3 +277,4 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 .admin-add { margin-top: 14px; }
 .admin-add input { font-size: 18px !important; letter-spacing: 0 !important; text-transform: none !important; font-weight: 600 !important; }
 .text-btn { background: none; border: 0; padding: 0; font: inherit; font-size: 13px; font-weight: 600; color: #55555b; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.lang-tag { font-size: 10px; font-weight: 700; letter-spacing: .06em; color: #8a8a90; }

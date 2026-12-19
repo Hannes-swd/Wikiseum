@@ -494,6 +494,39 @@ const ADMIN_T = {
  }
 };
 for (const l of Object.keys(ADMIN_T)) Object.assign(T[l], ADMIN_T[l]);
+const ROUTE_T = {
+ "de": {
+  "routeAll": "Für alle Sprachen",
+  "routeAllNote": "Gespeichert wird die englische Strecke „{start} → {target}“. Jede Sprache spielt die passenden Seiten ihrer Wikipedia.",
+  "err.noEnglish": "„{title}“ hat keine englische Wikipedia-Seite. Die Tagesstrecke braucht Seiten, die es in allen Sprachen gibt."
+ },
+ "en": {
+  "routeAll": "For all languages",
+  "routeAllNote": "Stored as the English route “{start} → {target}”. Each language plays the matching pages of its own Wikipedia.",
+  "err.noEnglish": "“{title}” has no English Wikipedia page. The daily route needs pages that exist in every language."
+ },
+ "fr": {
+  "routeAll": "Pour toutes les langues",
+  "routeAllNote": "Enregistré comme parcours anglais « {start} → {target} ». Chaque langue joue les pages correspondantes de sa Wikipédia.",
+  "err.noEnglish": "« {title} » n’a pas de page Wikipédia en anglais. Le parcours du jour doit exister dans toutes les langues."
+ },
+ "es": {
+  "routeAll": "Para todos los idiomas",
+  "routeAllNote": "Se guarda como la ruta inglesa «{start} → {target}». Cada idioma juega las páginas equivalentes de su Wikipedia.",
+  "err.noEnglish": "«{title}» no tiene página en la Wikipedia inglesa. La ruta del día necesita páginas que existan en todos los idiomas."
+ },
+ "it": {
+  "routeAll": "Per tutte le lingue",
+  "routeAllNote": "Salvato come percorso inglese «{start} → {target}». Ogni lingua gioca le pagine corrispondenti della sua Wikipedia.",
+  "err.noEnglish": "«{title}» non ha una pagina su Wikipedia in inglese. Il percorso del giorno richiede pagine presenti in tutte le lingue."
+ },
+ "nl": {
+  "routeAll": "Voor alle talen",
+  "routeAllNote": "Opgeslagen als de Engelse route ‘{start} → {target}’. Elke taal speelt de bijbehorende pagina’s van de eigen Wikipedia.",
+  "err.noEnglish": "‘{title}’ heeft geen Engelse Wikipedia-pagina. De dagroute heeft pagina’s nodig die in alle talen bestaan."
+ }
+};
+for (const l of Object.keys(ROUTE_T)) Object.assign(T[l], ROUTE_T[l]);
 
 export const LANGS = Object.keys(T);
 const LOCALES = { de: 'de-DE', en: 'en-GB', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', nl: 'nl-NL' };

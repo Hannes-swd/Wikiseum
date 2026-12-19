@@ -14,7 +14,8 @@ import { getJson, setJson, del, hget, hset, hgetall, persistent } from '../lib/s
 const BOARD_TTL = 9 * 24 * 3600;
 const RUN_TTL = 6 * 3600;
 // Eine Bestenliste pro Tag, Sprache und Strecke (ändert ein Admin die Strecke, beginnt eine neue Liste)
-const boardKey = (r) => `wikiseum:board:${r.lang}:${r.date}:${r.start}>${r.target}`;
+// Eine Bestenliste für alle Sprachen, pro Tag und Strecke (englische Titel)
+const boardKey = (r) => `wikiseum:board:${r.date}:${r.en.start}>${r.en.target}`;
 
 const cleanName = (n) => String(n || '').trim().slice(0, 24) || 'Besucher';
 
@@ -23,7 +24,7 @@ async function board(route) {
   return Object.values(all)
     .sort((a, b) => a.ms - b.ms || a.portals - b.portals)
     .slice(0, 100)
-    .map(({ name, ms, portals, admin }) => ({ name, ms, portals, admin: !!admin }));
+    .map(({ name, ms, portals, admin, lang }) => ({ name, ms, portals, admin: !!admin, lang }));
 }
 
 export default async function handler(req, res) {
@@ -36,8 +37,8 @@ export default async function handler(req, res) {
       const token = bearer(req);
       const uid = token ? await userFromToken(token) : null;
       const mine = uid ? await hget(boardKey(route), uid) : null;
-      const { lang, date, start, target, custom } = route;
-      return send(res, 200, { lang, date, start, target, custom, board: await board(route), mine: mine && { ms: mine.ms, portals: mine.portals }, persistent });
+      const { lang, date, start, target, en, custom } = route;
+      return send(res, 200, { lang, date, start, target, en, custom, board: await board(route), mine: mine && { ms: mine.ms, portals: mine.portals }, persistent });
     }
 
     if (req.method !== 'POST') return send(res, 405, { code: 'server', error: 'Nicht erlaubt' });
@@ -46,9 +47,9 @@ export default async function handler(req, res) {
     const body = await readBody(req);
 
     if (a === 'start') {
-      const { lang, date, start, target } = await currentRoute(body.lang || 'de');
+      const { lang, date, start, target, en } = await currentRoute(body.lang || 'de');
       const runId = randomUUID();
-      await setJson(`wikiseum:run:${runId}`, { uid, t0: Date.now(), lang, date, start, target }, RUN_TTL);
+      await setJson(`wikiseum:run:${runId}`, { uid, t0: Date.now(), lang, date, start, target, en }, RUN_TTL);
       return send(res, 200, { runId, lang, date, start, target });
     }
 
@@ -67,7 +68,7 @@ export default async function handler(req, res) {
       const better = !prev || ms < prev.ms || (ms === prev.ms && portals < prev.portals);
       const name = cleanName(body.name);
       const admin = await isAdmin(uid);
-      if (better) await hset(bk, uid, { name, ms, portals, admin, at: Date.now() }, BOARD_TTL);
+      if (better) await hset(bk, uid, { name, ms, portals, admin, lang: run.lang, at: Date.now() }, BOARD_TTL);
       else if (prev.name !== name || !!prev.admin !== admin) await hset(bk, uid, { ...prev, name, admin }, BOARD_TTL);
       const list = await board(run);
       const best = better ? { ms, portals } : { ms: prev.ms, portals: prev.portals };

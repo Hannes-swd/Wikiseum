@@ -3,13 +3,24 @@
 //   GET  /api/admin?a=list                     -> Admins + Tagesstrecken (nur Admins)
 //   POST /api/admin?a=add     {email}
 //   POST /api/admin?a=remove  {email}
-//   POST /api/admin?a=route   {lang, start, target}
-//   POST /api/admin?a=reset   {lang}             -> wieder automatische Strecke
+//   POST /api/admin?a=route   {lang, start, target}  -> Titel aus der Wikipedia "lang", gespeichert auf Englisch
+//   POST /api/admin?a=reset                      -> wieder automatische Strecke
 import { userFromToken } from '../lib/auth.js';
 import { isAdmin, adminList, addAdmin, removeAdmin, cleanEmail, validEmail, emailsOf } from '../lib/admin.js';
 import { currentRoute, setRoute, resetRoute } from '../lib/route.js';
-import { DAILY_LANGS } from '../lib/daily.js';
-import { canonical } from '../lib/wikicheck.js';
+import { canonical, translate } from '../lib/wikicheck.js';
+
+const LANGS = ['de', 'en', 'fr', 'es', 'it', 'nl'];
+
+// Strecke für die Anzeige: in der Sprache des Admins und auf Englisch
+async function routeView(lang) {
+  const r = await currentRoute(lang);
+  let auto = r.auto;
+  if (r.lang !== 'en') {
+    try { const m = await translate('en', r.lang, [r.auto.start, r.auto.target]); auto = { start: m.get(r.auto.start) || r.auto.start, target: m.get(r.auto.target) || r.auto.target }; } catch { /* englisch lassen */ }
+  }
+  return { lang: r.lang, start: r.start, target: r.target, en: r.en, custom: r.custom, auto, date: r.date };
+}
 import { send, readBody, bearer } from '../lib/http.js';
 
 export default async function handler(req, res) {
@@ -23,13 +34,9 @@ export default async function handler(req, res) {
     if (!admin) return send(res, 403, { code: 'forbidden', error: 'Nur für Admins.' });
 
     if (req.method === 'GET' && a === 'list') {
-      const routes = {};
-      for (const lang of DAILY_LANGS) {
-        const r = await currentRoute(lang);
-        routes[lang] = { start: r.start, target: r.target, custom: r.custom, auto: r.auto, date: r.date };
-      }
       const me = await emailsOf(uid);
-      return send(res, 200, { admins: (await adminList()).map((x) => ({ ...x, me: me.includes(x.email) })), routes });
+      const lang = LANGS.includes(url.searchParams.get('lang')) ? url.searchParams.get('lang') : 'en';
+      return send(res, 200, { admins: (await adminList()).map((x) => ({ ...x, me: me.includes(x.email) })), route: await routeView(lang) });
     }
 
     if (req.method !== 'POST') return send(res, 405, { code: 'server', error: 'Nicht erlaubt' });
@@ -47,16 +54,21 @@ export default async function handler(req, res) {
     }
 
     if (a === 'route' || a === 'reset') {
-      const lang = DAILY_LANGS.includes(body.lang) ? body.lang : null;
-      if (!lang) return send(res, 400, { code: 'server', error: 'Unbekannte Sprache' });
-      if (a === 'reset') { await resetRoute(lang); return send(res, 200, { ok: true, route: await currentRoute(lang) }); }
+      const lang = LANGS.includes(body.lang) ? body.lang : 'en';
+      if (a === 'reset') { await resetRoute(); return send(res, 200, { ok: true, route: await routeView(lang) }); }
       const s = String(body.start || '').trim().slice(0, 200), t = String(body.target || '').trim().slice(0, 200);
+      // 1. Gibt es die Seiten in der Sprache des Admins wirklich?
       const c = await canonical(lang, [s, t]);
       const start = c.get(s), target = c.get(t);
       if (!start || !target) return send(res, 400, { code: 'unknown', title: !start ? s : t, error: 'Unbekannter Artikel' });
       if (start === target) return send(res, 400, { code: 'same', error: 'Start und Ziel sind gleich.' });
-      await setRoute(lang, start, target);
-      return send(res, 200, { ok: true, route: await currentRoute(lang) });
+      // 2. Auf Englisch umrechnen: die Strecke gilt für alle Sprachen
+      const en = await translate(lang, 'en', [start, target]);
+      const enStart = en.get(start), enTarget = en.get(target);
+      if (!enStart || !enTarget) return send(res, 400, { code: 'noEnglish', title: !enStart ? start : target, error: 'Keine englische Seite' });
+      const ce = await canonical('en', [enStart, enTarget]);
+      await setRoute(ce.get(enStart) || enStart, ce.get(enTarget) || enTarget);
+      return send(res, 200, { ok: true, route: await routeView(lang) });
     }
 
     send(res, 404, { code: 'server', error: 'Unbekannte Aktion' });
