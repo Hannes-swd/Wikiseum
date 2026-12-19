@@ -900,7 +900,7 @@ function roomAtScreen(e) {
 big.addEventListener('mousemove', (e) => {
   if (!bigView || !state.world) return;
   const r = roomAtScreen(e);
-  big.style.cursor = r ? 'pointer' : 'default';
+  big.style.cursor = r ? 'var(--cur-ring)' : 'var(--cur-dot)';
   if (r !== bigHover) { bigHover = r; redrawBigMap(); }
 });
 big.addEventListener('mouseleave', () => { bigHover = null; redrawBigMap(); });
