@@ -734,6 +734,7 @@ function drawPlan(ctx, w, h, cx, cz, scale, opts = {}) {
   const toS = (x, z) => [w / 2 + (x - cx) * scale, h / 2 + (z - cz) * scale];
   const cs = CELL * scale;
   for (const r of rooms) {
+    if (r === opts.hover) continue;
     ctx.fillStyle = roomFill(r);
     for (const [gx, gz] of r.cells) {
       const [sx, sz] = toS(gx * CELL, gz * CELL);
@@ -754,22 +755,39 @@ function drawPlan(ctx, w, h, cx, cz, scale, opts = {}) {
     }
   }
   ctx.stroke();
+  // Raum unter der Maus: etwas größer, heller, mit Rand – man sieht, dass man klicken kann
+  if (opts.hover) {
+    const r = opts.hover;
+    const [mx, mz] = toS(r.center?.x ?? r.cells[0][0] * CELL, r.center?.z ?? r.cells[0][1] * CELL);
+    const k = 1.05;
+    ctx.save();
+    ctx.translate(mx, mz); ctx.scale(k, k); ctx.translate(-mx, -mz);
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 18 * devicePixelRatio;
+    ctx.fillStyle = hslCss({ ...r.color, l: 0.66, s: Math.max(0.3, r.color.s) });
+    if (r.kind === 'corridor') ctx.fillStyle = 'rgb(150,140,130)';
+    for (const [gx, gz] of r.cells) {
+      const [sx, sz] = toS(gx * CELL, gz * CELL);
+      ctx.fillRect(sx - cs / 2 - 0.5, sz - cs / 2 - 0.5, cs + 1, cs + 1);
+    }
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * devicePixelRatio;
+    ctx.beginPath();
+    const mine = new Set(r.cells.map(([a, b]) => a + ',' + b));
+    for (const [gx, gz] of r.cells) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (mine.has((gx + dx) + ',' + (gz + dz))) continue;
+      const [sx, sz] = toS(gx * CELL + dx * CELL / 2, gz * CELL + dz * CELL / 2);
+      if (dx) { ctx.moveTo(sx, sz - cs / 2); ctx.lineTo(sx, sz + cs / 2); } else { ctx.moveTo(sx - cs / 2, sz); ctx.lineTo(sx + cs / 2, sz); }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.fillStyle = 'rgba(255,240,200,0.95)';
   for (const d of doors) {
     const [sx, sz] = toS((d.from[0] + d.to[0]) / 2 * CELL, (d.from[1] + d.to[1]) / 2 * CELL);
     const s = Math.max(3, 3.2 * scale);
     ctx.fillRect(sx - s / 2, sz - s / 2, s, s);
   }
-  if (opts.labels) {
-    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `${Math.max(10, Math.min(14, scale * 2.2))}px system-ui, sans-serif`;
-    for (const r of rooms) {
-      if (r.kind === 'corridor' || !r.center) continue;
-      const [sx, sz] = toS(r.center.x, r.center.z);
-      const label = r.kind === 'hall' ? tr('hall') : r.name.split(' › ').pop();
-      ctx.fillText(label.length > 22 ? label.slice(0, 21) + '…' : label, sx, sz);
-    }
-  }
+  if (opts.labels) drawLabels(ctx, rooms, toS, cs, opts.hover);
   // Andere Besucher
   for (const p of mp.peers.values()) {
     const [qx, qz] = toS(p.x, p.z);
@@ -788,6 +806,45 @@ function drawPlan(ctx, w, h, cx, cz, scale, opts = {}) {
   ctx.fill(); ctx.stroke();
   ctx.restore();
 }
+// Beschriftungen als dunkle Schildchen; jedes sucht sich eine freie Zelle seines Raums, damit nichts überlappt
+const roomLabel = (r) => (r.kind === 'hall' ? tr('hall') : r.name.split(' › ').pop());
+function drawLabels(ctx, rooms, toS, cs, hover) {
+  const dpr = devicePixelRatio;
+  const fs = Math.round(Math.max(11, Math.min(14, cs / dpr / 4.2)) * dpr);
+  ctx.font = `600 ${fs}px Inter, system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const padX = 7 * dpr, h = fs + 9 * dpr;
+  const taken = [];
+  const hits = (b) => taken.some((t) => b.x < t.x + t.w && b.x + b.w > t.x && b.y < t.y + t.h && b.y + b.h > t.y);
+  // große Räume zuerst, die Halle ganz zuerst
+  const list = rooms.filter((r) => r.kind !== 'corridor' && r.center)
+    .sort((a, b) => (b.kind === 'hall') - (a.kind === 'hall') || b.cells.length - a.cells.length);
+  for (const r of list) {
+    const full = roomLabel(r);
+    const maxW = Math.max(cs * 1.9, Math.min(cs * 3.2, 190 * dpr));
+    let text = full;
+    while (text.length > 4 && ctx.measureText(text).width + padX * 2 > maxW) text = text.slice(0, -2);
+    if (text !== full) text = text.replace(/\s+$/, '') + '…';
+    const w = ctx.measureText(text).width + padX * 2;
+    // Kandidaten: Raummitte, dann jede Zelle (nahe der Mitte zuerst), jeweils mittig/oben/unten
+    const [mx, mz] = toS(r.center.x, r.center.z);
+    const cand = [[mx, mz]];
+    for (const [gx, gz] of r.cells) cand.push(toS(gx * CELL, gz * CELL));
+    cand.sort((a, b) => Math.hypot(a[0] - mx, a[1] - mz) - Math.hypot(b[0] - mx, b[1] - mz));
+    let box = null;
+    outer: for (const [x, y] of cand) for (const dy of [0, -cs * 0.28, cs * 0.28]) {
+      const b = { x: x - w / 2, y: y + dy - h / 2, w, h };
+      if (!hits(b)) { box = b; break outer; }
+    }
+    if (!box) continue; // kein Platz: Name erscheint beim Darüberfahren
+    taken.push(box);
+    ctx.fillStyle = r === hover ? 'rgba(255,255,255,0.95)' : 'rgba(14,14,16,0.82)';
+    ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, h / 2); ctx.fill();
+    ctx.fillStyle = r === hover ? '#111' : '#fff';
+    ctx.fillText(text, box.x + box.w / 2, box.y + box.h / 2 + dpr);
+  }
+}
+
 const mini = $('minimap');
 const miniCtx = mini.getContext('2d');
 function drawMiniMap() {
@@ -800,9 +857,33 @@ let bigView = null;
 function toggleBigMap() {
   if ($('bigmap').classList.contains('hidden')) openBigMap(); else closeBigMap();
 }
+let bigHover = null;
+function redrawBigMap() {
+  if (!bigView) return;
+  drawPlan(big.getContext('2d'), big.width, big.height, bigView.cx, bigView.cz, bigView.scale, { labels: true, hover: bigHover });
+}
+function roomAtScreen(e) {
+  const rect = big.getBoundingClientRect();
+  const sx = (e.clientX - rect.left) * devicePixelRatio, sy = (e.clientY - rect.top) * devicePixelRatio;
+  return state.world.roomAt(bigView.cx + (sx - big.width / 2) / bigView.scale, bigView.cz + (sy - big.height / 2) / bigView.scale);
+}
+big.addEventListener('mousemove', (e) => {
+  if (!bigView || !state.world) return;
+  const r = roomAtScreen(e);
+  const tip = $('bigmap-tip');
+  if (r) {
+    tip.textContent = r.kind === 'corridor' ? tr('corridor') : r.kind === 'hall' ? tr('hall') : r.name.replace(/ › /g, ' › ');
+    tip.classList.remove('hidden');
+    tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px';
+  } else tip.classList.add('hidden');
+  big.style.cursor = r ? 'pointer' : 'default';
+  if (r !== bigHover) { bigHover = r; redrawBigMap(); }
+});
+big.addEventListener('mouseleave', () => { bigHover = null; $('bigmap-tip').classList.add('hidden'); redrawBigMap(); });
 function openBigMap() {
   $('bigmap').classList.remove('hidden');
-  $('bigmap-title').textContent = 'Grundriss: ' + state.article.displayTitle;
+  $('bigmap-title').textContent = tr('floorplan') + ': ' + state.article.displayTitle;
+  bigHover = null;
   document.exitPointerLock?.();
   const rect = big.getBoundingClientRect();
   big.width = rect.width * devicePixelRatio; big.height = rect.height * devicePixelRatio;
@@ -814,21 +895,17 @@ function openBigMap() {
   const wx = (maxX - minX + 1) * CELL, wz = (maxZ - minZ + 1) * CELL;
   const scale = Math.min(big.width / wx, big.height / wz) * 0.92;
   bigView = { cx: (minX + maxX) / 2 * CELL, cz: (minZ + maxZ) / 2 * CELL, scale };
-  const ctx = big.getContext('2d');
-  drawPlan(ctx, big.width, big.height, bigView.cx, bigView.cz, scale, { labels: true });
+  redrawBigMap();
   updateLockUi();
 }
 function closeBigMap() {
   if ($('bigmap').classList.contains('hidden')) return;
   $('bigmap').classList.add('hidden');
+  $('bigmap-tip').classList.add('hidden');
   updateLockUi();
 }
 big.addEventListener('click', (e) => {
-  const rect = big.getBoundingClientRect();
-  const sx = (e.clientX - rect.left) * devicePixelRatio, sy = (e.clientY - rect.top) * devicePixelRatio;
-  const x = bigView.cx + (sx - big.width / 2) / bigView.scale;
-  const z = bigView.cz + (sy - big.height / 2) / bigView.scale;
-  const r = state.world.roomAt(x, z);
+  const r = roomAtScreen(e);
   if (!r) return;
   const [gx, gz] = r.cells[0];
   state.x = gx * CELL; state.z = gz * CELL;
