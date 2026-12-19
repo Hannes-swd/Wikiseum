@@ -438,7 +438,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
       const used = new Set(pairs.map((p) => p[1]));
       const free = slots.filter((x) => !used.has(x) && x.outside).sort((p, q) => (q.mid ? 1 : 0) - (p.mid ? 1 : 0));
       const wins = free.slice(0, 2);
-      for (const sl of wins) furnish.windowAt(sl, frameMat, glowTex, hashString(article.title + room.id + sl.x + ',' + sl.z));
+      for (const sl of wins) furnish.windowAt(sl, room.wallMat, glowTex, hashString(article.title + room.id + sl.x + ',' + sl.z), room.h);
       // Französische Wandpaneele auf den übrigen freien Wandflächen (Lesesäle, hohe Säle, Halle)
       if (!room.dark && room.style !== 'gallery') {
         const t = room.titleSlot;

@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
-// ---------- Fenster: Landschaft mit mehreren Ebenen (Parallaxe im Shader) ----------
+// ---------- Fenster: echtes Landschaftsfoto in der Tiefe hinter der Scheibe ----------
+// Das Foto liegt wie eine ferne Landschaft 45 m hinter dem Fenster. Wer sich bewegt,
+// sieht durch die Öffnung einen anderen Ausschnitt, wie bei einem echten Fenster.
 const winVert = /* glsl */`
 varying vec3 vPos; varying vec3 vCam;
 void main() {
@@ -12,62 +14,52 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 const winFrag = /* glsl */`
-uniform float uTime; uniform float uSeed; uniform float uY; uniform float uCity;
+uniform sampler2D uTex; uniform float uHas; uniform float uAsp; uniform float uOff; uniform float uY;
 varying vec3 vPos; varying vec3 vCam;
-float h1(float x) { return fract(sin(x * 127.1 + uSeed * 31.7) * 43758.5453); }
-float n1(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
-float fb(float x) { return n1(x) * 0.55 + n1(x * 2.3) * 0.28 + n1(x * 5.1) * 0.17; }
-float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed) * 43758.5453); }
-float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
-float clouds(vec2 p) { return n2(p) * 0.5 + n2(p * 2.1) * 0.3 + n2(p * 4.3) * 0.2; }
-// Treffpunkt des Blickstrahls mit einer Ebene in Tiefe d hinter dem Fenster
-vec2 hit(vec3 dir, float d) { return vPos.xy + dir.xy * (d / max(-dir.z, 0.001)); }
 void main() {
   vec3 dir = normalize(vPos - vCam);
-  float elev = dir.y / length(dir.xz + 0.0001);
-  // Himmel
-  vec3 zen = vec3(0.36, 0.55, 0.82), hor = vec3(0.86, 0.9, 0.93);
-  vec3 col = mix(hor, zen, smoothstep(0.0, 0.7, elev));
-  vec2 cp = vec2(dir.x / max(dir.y + 0.15, 0.05), 1.0 / max(dir.y + 0.15, 0.05)) * 0.9 + vec2(uTime * 0.01, 0.0);
-  float c = smoothstep(0.55, 0.8, clouds(cp));
-  col = mix(col, vec3(1.0), c * 0.75 * smoothstep(-0.05, 0.25, elev));
-  vec3 sunD = normalize(vec3(0.5, 0.35, -1.0));
-  col += vec3(1.0, 0.9, 0.7) * pow(max(dot(dir, sunD), 0.0), 300.0) * 2.0;
-  col += vec3(1.0, 0.85, 0.6) * pow(max(dot(dir, sunD), 0.0), 8.0) * 0.18;
-  // Ferne Berge
-  vec2 p = hit(dir, 420.0); p.y += uY;
-  float hm = 20.0 + fb(p.x * 0.008) * 95.0;
-  if (p.y < hm) col = mix(vec3(0.62, 0.68, 0.76), hor, 0.35);
-  // Hügel bzw. Stadt in mittlerer Entfernung
-  p = hit(dir, 90.0); p.y += uY;
-  float hh = uCity > 0.5 ? (floor(h1(floor(p.x / 7.0)) * 5.0) * 6.0 + 8.0) : (3.0 + fb(p.x * 0.03 + 7.0) * 16.0);
-  if (p.y < hh) {
-    col = uCity > 0.5 ? vec3(0.55, 0.6, 0.67) : vec3(0.47, 0.6, 0.48);
-    col = mix(col, hor, 0.3);
-    if (uCity > 0.5 && fract(p.x / 7.0) < 0.08) col *= 0.85;
-  }
-  // Nahe Baumreihe
-  p = hit(dir, 22.0); p.y += uY;
-  // runde Baumkronen: jede Zelle ein Baum mit eigenem Radius und eigener Höhe
-  float th = 0.0;
-  for (int k = -1; k <= 1; k++) {
-    float cell = floor(p.x / 3.2) + float(k);
-    float cx = (cell + 0.5 + (h1(cell * 1.7) - 0.5) * 0.5) * 3.2;
-    float r = 1.6 + h1(cell * 3.1) * 1.4;
-    float top = 3.5 + h1(cell * 5.3) * 4.0;
-    float dx = p.x - cx;
-    if (abs(dx) < r) th = max(th, top - r + sqrt(r * r - dx * dx));
-  }
-  if (p.y < th) {
-    float sh = 0.75 + 0.25 * n2(p * 1.3);
-    col = vec3(0.2, 0.33, 0.22) * sh;
-  }
-  // Wiese ganz unten
-  p = hit(dir, 9.0); p.y += uY;
-  if (p.y < 0.6) col = mix(vec3(0.38, 0.52, 0.3), vec3(0.45, 0.58, 0.34), n2(p * 0.8));
-  gl_FragColor = vec4(col, 1.0);
+  const float D = 45.0;
+  vec2 p = vPos.xy + dir.xy * (D / max(-dir.z, 0.05));
+  float W = 105.0, H = W / uAsp;
+  vec2 uv = vec2((p.x + uOff) / W + 0.5, (p.y + uY - 9.0) / H + 0.5);
+  uv = clamp(uv, vec2(0.002), vec2(0.998));
+  vec3 sky = mix(vec3(0.82, 0.86, 0.9), vec3(0.55, 0.68, 0.85), clamp(dir.y * 2.0 + 0.3, 0.0, 1.0));
+  vec3 col = uHas > 0.5 ? texture2D(uTex, uv).rgb : sky;
+  // ganz leichte Spiegelung der Scheibe
+  col = mix(col, vec3(1.0), 0.04 + 0.06 * pow(1.0 - abs(dir.z), 3.0));
+  gl_FragColor = vec4(col * 1.04, 1.0);
+  #include <colorspace_fragment>
 }`;
+
+// Bekannte Südtiroler Berge, Fotos aus Wikimedia Commons (frei lizenziert)
+const MOUNTAINS = [
+  'Drei Zinnen Tre Cime di Lavaredo Dolomites.jpg', 'Drei Zinnen 1.jpg',
+  'Langkofel group from the Sella pass 2016.jpg', 'Langkofel Group from Sellajoch.jpg', 'Panoramica sassolungo 2012.jpg',
+  'Schlern aus Tisens Kastelruth.jpg', 'Seceda Gherdeina.JPG', 'Odles as seen from Seceda.JPG', 'Val Gardena Cisles.JPG',
+  'Sella group with Piz Boè.jpg', 'Sella group with Piz Miara Piz Gralba Piz Selva.jpg',
+  'Peitlerkofel vom furkelpass.jpg', 'Plattkofel from West in winter 2013.jpg',
+];
+let photoList = null;
+async function windowPhotos() {
+  if (photoList) return photoList;
+  photoList = (async () => {
+    try {
+      const k = 'wikiseum:winphotos:v2';
+      const c = JSON.parse(localStorage.getItem(k) || 'null');
+      if (c && c.t > Date.now() - 7 * 864e5 && c.list.length) return c.list;
+      const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=size|url&iiurlwidth=3200&titles='
+        + encodeURIComponent(MOUNTAINS.map((t) => 'File:' + t).join('|'));
+      const d = await (await fetch(u)).json();
+      const byTitle = new Map(Object.values(d.query?.pages || {}).filter((p) => p.imageinfo).map((p) => [p.title.slice(5), p.imageinfo[0]]));
+      const list = MOUNTAINS.map((t) => byTitle.get(t) || byTitle.get(t.replace(/_/g, ' '))).filter(Boolean)
+        .map((i) => ({ url: i.thumburl, asp: i.width / i.height }));
+      localStorage.removeItem('wikiseum:winphotos:v1');
+      localStorage.setItem(k, JSON.stringify({ t: Date.now(), list }));
+      return list;
+    } catch { return []; }
+  })();
+  return photoList;
+}
 
 // ---------- Blattform: spitzes Oval, leicht gebogen, Mittelrippe gefaltet ----------
 function leafGeometry() {
@@ -272,30 +264,57 @@ export function createFurnisher({ group, colliders, interactives, disposables, r
     pool.rotation.x = -Math.PI / 2; add(pool, X, 0.012, Z);
   }
 
-  // ---------- Fenster mit Landschaft in mehreren Ebenen ----------
-  function windowAt(slot, frameMat, glowTex, seed) {
-    const w = Math.min(slot.width + 0.3, 3.4), h = 2.7, cy = 2.55;
+  // ---------- Fenster: schlankes Stahlfenster mit tiefer Laibung ----------
+  const photoU = { uTex: { value: null }, uHas: { value: 0 }, uAsp: { value: 1.6 } };
+  let photoAsked = false;
+  function askPhoto(seed) {
+    if (photoAsked) return;
+    photoAsked = true;
+    windowPhotos().then((list) => {
+      if (!list.length) return;
+      const p = list[seed % list.length];
+      new THREE.TextureLoader().setCrossOrigin('anonymous').load(p.url, (t) => {
+        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+        disposables.push(t);
+        photoU.uTex.value = t; photoU.uAsp.value = p.asp; photoU.uHas.value = 1;
+      });
+    });
+  }
+  const steelMat = mat(new THREE.MeshStandardMaterial({ color: 0x1d1f21, roughness: 0.38, metalness: 0.7 }));
+  function windowAt(slot, wallMat, glowTex, seed, H) {
+    askPhoto(seed >>> 8);
+    const w = Math.min(slot.width, 2.6), bottom = 0.75, top = Math.min(H - 0.8, 4.6), h = top - bottom, cy = bottom + h / 2;
     const g = new THREE.Group();
-    g.position.set(slot.x + slot.nx * 0.012, cy, slot.z + slot.nz * 0.012);
+    g.position.set(slot.x + slot.nx * 0.01, cy, slot.z + slot.nz * 0.01);
     g.rotation.y = Math.atan2(slot.nx, slot.nz);
-    const uni = { uTime: timeU, uSeed: { value: seed % 97 }, uY: { value: cy }, uCity: { value: seed % 3 === 0 ? 1 : 0 } };
+    const uni = { ...photoU, uOff: { value: ((seed % 1000) / 1000 - 0.5) * 50 }, uY: { value: cy } };
     const view = new THREE.Mesh(geo(new THREE.PlaneGeometry(w, h)), mat(new THREE.ShaderMaterial({ uniforms: uni, vertexShader: winVert, fragmentShader: winFrag })));
     g.add(view);
-    const f = 0.09, d = 0.12;
-    const fr = (bw, bh, x, y) => add(new THREE.Mesh(geo(new THREE.BoxGeometry(bw, bh, d)), frameMat), x, y, d / 2, g);
-    fr(w + f * 2, f, 0, h / 2 + f / 2); fr(w + f * 2, f, 0, -h / 2 - f / 2);
-    fr(f, h, -w / 2 - f / 2, 0); fr(f, h, w / 2 + f / 2, 0);
-    fr(0.045, h, 0, 0); fr(w, 0.045, 0, h * 0.18);
-    // Fensterbank
-    add(new THREE.Mesh(geo(new THREE.BoxGeometry(w + 0.4, 0.05, 0.28)), M.white), 0, -h / 2 - f - 0.025, 0.14, g);
+    // Laibung: Wand springt 30 cm vor, so wirkt das Fenster in die Wand eingelassen
+    const dep = 0.3, jt = 0.12;
+    const jamb = (bw, bh, x, y) => add(new THREE.Mesh(geo(new THREE.BoxGeometry(bw, bh, dep)), wallMat), x, y, dep / 2, g);
+    jamb(jt, h + jt * 2, -w / 2 - jt / 2, 0); jamb(jt, h + jt * 2, w / 2 + jt / 2, 0);
+    jamb(w, jt, 0, h / 2 + jt / 2);
+    // Fensterbank aus hellem Stein
+    add(new THREE.Mesh(geo(new THREE.BoxGeometry(w + jt * 2 + 0.16, 0.06, dep + 0.08)), M.marble), 0, -h / 2 - 0.03, (dep + 0.08) / 2, g);
+    // Stahlrahmen: schmale Profile, drei Felder und ein Kämpfer oben
+    const f = 0.045, fd = 0.05;
+    const bar = (bw, bh, x, y) => add(new THREE.Mesh(geo(new THREE.BoxGeometry(bw, bh, fd)), steelMat), x, y, 0.06, g);
+    bar(w, f, 0, h / 2 - f / 2); bar(w, f, 0, -h / 2 + f / 2);
+    bar(f, h, -w / 2 + f / 2, 0); bar(f, h, w / 2 - f / 2, 0);
+    bar(0.03, h, -w / 6, 0); bar(0.03, h, w / 6, 0);
+    bar(w, 0.03, 0, h / 2 - h * 0.22);
+    // Griff
+    add(new THREE.Mesh(geo(new THREE.BoxGeometry(0.025, 0.16, 0.04)), M.brass), w / 6 - 0.06, -0.1, 0.1, g);
     group.add(g);
     // Tageslicht fällt schräg auf den Boden
-    const pool = new THREE.Mesh(geo(new THREE.PlaneGeometry(w + 0.6, 3.4)),
-      mat(new THREE.MeshBasicMaterial({ map: glowTex, color: new THREE.Color(0.16, 0.155, 0.14), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
+    const pool = new THREE.Mesh(geo(new THREE.PlaneGeometry(w + 0.8, 3.6)),
+      mat(new THREE.MeshBasicMaterial({ map: glowTex, color: new THREE.Color(0.15, 0.148, 0.14), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
     pool.rotation.x = -Math.PI / 2;
     pool.rotation.z = -Math.atan2(slot.nx, slot.nz);
-    pool.position.set(slot.x + slot.nx * 1.9, 0.013, slot.z + slot.nz * 1.9);
+    pool.position.set(slot.x + slot.nx * 2.0, 0.013, slot.z + slot.nz * 2.0);
     group.add(pool);
+    block(slot.x + slot.nx * 0.2, slot.z + slot.nz * 0.2, Math.abs(slot.nz) * (w / 2 + 0.2) + 0.2, Math.abs(slot.nx) * (w / 2 + 0.2) + 0.2);
   }
 
   // ---------- Französische Wandpaneele (Boiserie) ----------
