@@ -64,6 +64,10 @@ export async function initAccount({ getName, setName, onChange }) {
     onChange({ signedIn: !!u, email: u?.primaryEmailAddress?.emailAddress });
   };
   clerk.addListener(() => { sync(); });
+  // Auf einem anderen Gerät geändert? Beim Zurückkehren zur Seite den Namen neu holen.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && clerk.user) clerk.user.reload().then(sync).catch(() => {});
+  });
   await sync();
 
   return {

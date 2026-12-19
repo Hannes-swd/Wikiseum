@@ -529,6 +529,8 @@ const ROUTE_T = {
 for (const l of Object.keys(ROUTE_T)) Object.assign(T[l], ROUTE_T[l]);
 const FIND_T = {"de":"Suche Strecke …","en":"Finding a route …","fr":"Recherche d’un parcours …","es":"Buscando ruta …","it":"Cerco un percorso …","nl":"Route zoeken …"};
 for (const l of Object.keys(FIND_T)) T[l].findingRoute = FIND_T[l];
+const CONTACT_T = {"de":"Kontakt","en":"Contact","fr":"Contact","es":"Contacto","it":"Contatto","nl":"Contact"};
+for (const l of Object.keys(CONTACT_T)) T[l].contact = CONTACT_T[l];
 
 export const LANGS = Object.keys(T);
 const LOCALES = { de: 'de-DE', en: 'en-GB', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', nl: 'nl-NL' };
