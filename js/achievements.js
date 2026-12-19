@@ -124,20 +124,28 @@ export function createAchievements({ toast }) {
     const n = LIST.filter((a) => got[a.id]).length;
     document.getElementById('ach-title').textContent = ui('title');
     document.getElementById('ach-count').textContent = ui('of', { n, m: LIST.length });
+    document.getElementById('ach-fill').style.width = (n / LIST.length * 100).toFixed(1) + '%';
     document.getElementById('ach-btn').title = ui('title');
     document.getElementById('ach-btn').setAttribute('aria-label', ui('title'));
     // Freigeschaltete zuerst (neueste oben), danach verdeckte Plätze ohne Hinweis
     const open = LIST.filter((a) => got[a.id]).sort((a, b) => got[b.id] - got[a.id]);
     const locked = LIST.length - open.length;
-    list.innerHTML = open.map((a) => `<li><span class="ach-ic">${svg(a.id)}</span><span><b>${pick(a.n)}</b><small>${pick(a.d)}</small></span></li>`).join('')
+    const day = (ms) => new Date(ms).toLocaleDateString(getLang(), { day: 'numeric', month: 'short' });
+    list.innerHTML = open.map((a) => `<li><span class="ach-ic">${svg(a.id)}</span><span><b>${pick(a.n)}</b><small>${pick(a.d)}</small></span>${got[a.id] > 1e12 ? `<time>${day(got[a.id])}</time>` : ''}</li>`).join('')
       + Array.from({ length: locked }, () => `<li class="locked"><span class="ach-ic">?</span><span><b>???</b><small>${ui('hidden')}</small></span></li>`).join('');
   }
 
+  // Pokal-Knopf: Erfolge als eigene Ansicht in der linken Spalte
   const btn = document.getElementById('ach-btn');
-  const panel = document.getElementById('ach-panel');
-  btn.addEventListener('click', (e) => { e.stopPropagation(); render(); panel.classList.toggle('hidden'); });
-  document.getElementById('ach-close').addEventListener('click', () => panel.classList.add('hidden'));
-  document.addEventListener('click', (e) => { if (!panel.contains(e.target) && e.target !== btn) panel.classList.add('hidden'); });
+  btn.addEventListener('click', () => {
+    render();
+    const view = document.getElementById('view-ach');
+    const open = !view.classList.contains('hidden');
+    document.querySelectorAll('.start-panel .view').forEach((v) => v.classList.toggle('hidden', open ? v.id !== 'view-home' : v.id !== 'view-ach'));
+    btn.classList.toggle('on', !open);
+    document.querySelector('.start-panel').scrollTop = 0;
+  });
+  document.querySelectorAll('[data-home]').forEach((b) => b.addEventListener('click', () => btn.classList.remove('on')));
   render();
 
   return { unlock, count, visit, render, has: (id) => !!got[id] };

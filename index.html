@@ -99,6 +99,13 @@
       </div>
 
       <!-- Admin -->
+      <div id="view-ach" class="view mode-view hidden">
+        <button type="button" class="back-link" data-home data-i18n="back">← Zurück</button>
+        <h2 class="mode-title" id="ach-title">Erfolge</h2>
+        <div class="ach-progress"><div class="ach-bar"><i id="ach-fill"></i></div><span id="ach-count"></span></div>
+        <ul id="ach-list"></ul>
+      </div>
+
       <div id="view-admin" class="view mode-view hidden">
         <button type="button" class="back-link" data-home data-i18n="back">← Zurück</button>
         <h2 class="mode-title"><span class="admin-star">★</span> <span data-i18n="admin">Admin</span></h2>
@@ -247,7 +254,6 @@
   </div>
 
   <div id="toast" class="hidden"></div>
-  <div id="ach-panel" class="hidden"><header><h3 id="ach-title">Erfolge</h3><span id="ach-count"></span><button type="button" id="ach-close" aria-label="×">×</button></header><ul id="ach-list"></ul></div>
 
   <script type="module" src="js/main.js"></script>
 </body>

@@ -61,7 +61,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
 
   // ---------- Ansichten im Startmenü ----------
   function showView(name) {
-    for (const v of ['home', 'race', 'daily', 'admin']) $(`view-${v}`).classList.toggle('hidden', v !== name);
+    for (const v of ['home', 'race', 'daily', 'admin', 'ach']) $(`view-${v}`).classList.toggle('hidden', v !== name);
     $('start').querySelector('.start-panel').scrollTop = 0;
     if (name === 'daily') loadDaily();
   }
