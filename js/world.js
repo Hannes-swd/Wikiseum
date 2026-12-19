@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { t as tr } from './i18n.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CELL, DIRS } from './layout.js';
-import { hashString } from './rng.js';
+import { hashString, makeRng } from './rng.js';
+import { createFurnisher } from './furnish.js';
 import { themeFor, worldUV } from './themes.js';
 import { floorTexture, glowTexture, panelTexture, labelTexture, captionTexture } from './textures.js';
 
@@ -86,6 +87,9 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   const panelBackMat = mat(new THREE.MeshStandardMaterial({ color: 0xf5f5f3, roughness: 0.6 }));
   const placeholderMat = mat(new THREE.MeshBasicMaterial({ color: 0xd6d6d2 }));
   const glowTex = glowTexture();
+  const furnish = createFurnisher({ group, colliders, interactives, disposables, rng: makeRng(article.title + '|furnish'), timeU });
+  const taken = [];   // belegte Bodenpunkte [x, z, r], damit sich Möbel nicht überlappen
+  const isFree = (x, z, r) => taken.every(([a, b, q]) => Math.hypot(a - x, b - z) > r + q);
 
   function box(w, h, d, x, y, z, material, collide) {
     const g = new THREE.BoxGeometry(w, h, d);
@@ -111,7 +115,12 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     const c = room.color;
     const dark = theme ? !!theme.dark : (room.kind === 'corridor' || room.kind === 'gallery');
     room.dark = dark;
-    room.h = room.kind === 'hall' ? HALL_H : ROOM_H;
+    // Raumtyp nach Inhalt: Bildersaal, Lesesaal oder hoher Saal mit Oberlicht und Säulen
+    const nImg = room.exhibits.filter((e) => e.type === 'image').length;
+    const nTxt = room.exhibits.filter((e) => e.type === 'text').length;
+    room.flavor = nImg > 0 && nImg >= nTxt ? 'gallery' : 'reading';
+    room.style = room.kind !== 'room' || theme ? room.kind : room.cells.length >= 4 || (room.cells.length === 3 && hashString(room.name) % 3 === 0) ? 'tall' : room.flavor;
+    room.h = room.kind === 'hall' ? HALL_H : room.style === 'tall' ? ROOM_H + 2.5 : room.kind === 'corridor' && !theme ? ROOM_H - 0.8 : ROOM_H;
     // Akzentfarbe nur für Typografie (gedeckt), Wände und Licht bleiben neutral
     room.accent = new THREE.Color().setHSL(c.h, 0.35, dark ? 0.7 : 0.38);
     room.accentCss = '#' + room.accent.getHexString();
@@ -139,6 +148,8 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
       if (room.dark) {
         const l = new THREE.PlaneGeometry(0.12, CELL); l.rotateX(Math.PI / 2); l.translate(X, H - 0.01, Z);
         addGeo(lampMat, l);
+      } else if (room.style === 'tall') {
+        furnish.skylight(X, Z, H, addGeo, frameMat, glowTex, CELL);
       } else {
         for (const o of [-2.4, 2.4]) {
           const l = new THREE.PlaneGeometry(CELL - 3, 0.28); l.rotateX(Math.PI / 2); l.translate(X, H - 0.01, Z + o);
@@ -172,7 +183,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
         const surf = HALF - T;
         const normal = [-d[0], -d[1]];
         const slotAt = (s, width, mid = false) => {
-          room.slots.push({ x: X + d[0] * surf + (alongX ? s : 0), z: Z + d[1] * surf + (alongX ? 0 : s), nx: normal[0], nz: normal[1], width, mid });
+          room.slots.push({ x: X + d[0] * surf + (alongX ? s : 0), z: Z + d[1] * surf + (alongX ? 0 : s), nx: normal[0], nz: normal[1], width, mid, outside: nid === undefined });
         };
         if (door) {
           const a = DOOR_W / 2;
@@ -323,12 +334,13 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
         if (sc > bestScore) { bestScore = sc; best = s; }
       }
       if (best) {
+        room.titleSlot = best;
         const parts = room.kind === 'hall' ? [article.displayTitle, 'Wikiseum'] : room.name.split(' › ');
         const title = parts.length > 1 && room.kind !== 'hall' ? parts[parts.length - 1] : parts[0];
         const kicker = room.kind === 'hall' ? tr('welcome') : room.kind === 'gallery' ? tr('furtherArticles') : parts.length > 1 ? parts[0] : article.displayTitle;
         const m = new THREE.Mesh(geo(new THREE.PlaneGeometry(10, 1.56)));
         m.userData.transparent = true;
-        const y = room.kind === 'hall' ? room.h - 1.6 : room.h - 0.95;
+        const y = room.kind === 'hall' ? room.h - 1.6 : Math.min(room.h, ROOM_H + 1.2) - 0.95;
         m.position.set(best.x + best.nx * 0.01, y, best.z + best.nz * 0.01);
         m.rotation.y = Math.atan2(best.nx, best.nz);
         group.add(m);
@@ -358,7 +370,12 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     const nEx = exhibits.length, nSl = pool.length;
     const pairs = fixed.concat(exhibits.map((e, i) => [e, pool[Math.min(nSl - 1, Math.floor((i + 0.5) * nSl / nEx))]]));
     for (const [ex, slot] of pairs) {
-      if (ex.type === 'link' || ex.type === 'back') { makePortal(ex, room, slot); continue; }
+      if (ex.type === 'link' || ex.type === 'back') {
+        makePortal(ex, room, slot);
+        // Bereich vor dem Portal freihalten, damit nichts davorsteht
+        taken.push([slot.x + slot.nx * 0.9, slot.z + slot.nz * 0.9, 1.7], [slot.x + slot.nx * 2.6, slot.z + slot.nz * 2.6, 1.2]);
+        continue;
+      }
       const obj = new THREE.Group();
       if (ex.type === 'text' || ex.type === 'facts') {
         const w = 1.9, h = w * 1056 / 768;
@@ -406,20 +423,96 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
         tag(obj, ex, room, 'image');
         const pi = interactives.indexOf(pool); if (pi >= 0) interactives.splice(pi, 1);
         addSpot(slot, room);
+        // Absperrkordel vor großen Bildern im Bildersaal
+        if (!theme && room.kind === 'room' && room.flavor === 'gallery' && w >= 1.5 && rng.chance(0.65)) {
+          const half = Math.min(w / 2 + 0.6, slot.width / 2 + 0.25);
+          furnish.rope(slot, half);
+          const tx = -slot.nz, tz = slot.nx, ox = slot.x + slot.nx * 1.15, oz = slot.z + slot.nz * 1.15;
+          taken.push([ox - tx * half, oz - tz * half, 0.3], [ox + tx * half, oz + tz * half, 0.3], [ox, oz, 0.3]);
+        }
       }
     }
 
-    // Sitzbank in größeren Räumen
-    if (room.kind === 'room' && room.cells.length >= 2 && rng.chance(0.7)) {
-      const [bx, bz] = room.cells[1];
-      const along = rng.chance(0.5);
-      const b = cloneModel('bench');
-      if (b) { b.position.set(bx * CELL, 0, bz * CELL); b.rotation.y = along ? 0 : Math.PI / 2; group.add(b); }
-      colliders.push(along
-        ? { minX: bx * CELL - 1.15, maxX: bx * CELL + 1.15, minZ: bz * CELL - 0.3, maxZ: bz * CELL + 0.3 }
-        : { minX: bx * CELL - 0.3, maxX: bx * CELL + 0.3, minZ: bz * CELL - 1.15, maxZ: bz * CELL + 1.15 });
+    // Fenster auf freien Außenwänden
+    if (!theme && room.kind !== 'corridor') {
+      const used = new Set(pairs.map((p) => p[1]));
+      const free = slots.filter((x) => !used.has(x) && x.outside).sort((p, q) => (q.mid ? 1 : 0) - (p.mid ? 1 : 0));
+      const wins = free.slice(0, 2);
+      for (const sl of wins) furnish.windowAt(sl, frameMat, glowTex, hashString(article.title + room.id + sl.x + ',' + sl.z));
+      // Französische Wandpaneele auf den übrigen freien Wandflächen (Lesesäle, hohe Säle, Halle)
+      if (!room.dark && room.style !== 'gallery') {
+        const t = room.titleSlot;
+        for (const sl of slots) {
+          if (used.has(sl) || wins.includes(sl) || sl === t) continue;
+          // unter dem Raumtitel niedriger bleiben, damit nichts durch die Schrift läuft
+          const underTitle = t && sl.nx === t.nx && sl.nz === t.nz && Math.abs((sl.x - t.x) * t.nx + (sl.z - t.z) * t.nz) < 0.1 && Math.hypot(sl.x - t.x, sl.z - t.z) < 6.6;
+          furnish.boiserie(sl, room.h, underTitle ? 3.55 : 4.8);
+        }
+      }
     }
+    if (!theme) furnishRoom(room, slots);
+  }
 
+  function furnishRoom(room, slots) {
+    const own = (x, z) => owner.get(key(x, z)) === room.id;
+    // Säulen zwischen den Zellen hoher Säle
+    if (room.style === 'tall') {
+      for (const [cx, cz] of room.cells) {
+        for (const [dx, dz] of [[1, 0], [0, 1]]) {
+          if (!own(cx + dx, cz + dz)) continue;
+          const mx = (cx + dx / 2) * CELL, mz = (cz + dz / 2) * CELL;
+          for (const o of [-3.2, 3.2]) {
+            const x = mx + (dx ? 0 : o), z = mz + (dz ? 0 : o);
+            if (!isFree(x, z, 0.5)) continue;
+            furnish.column(x, z, room.h); taken.push([x, z, 0.5]);
+          }
+        }
+      }
+    }
+    // Möbel in der Mitte der Zellen, je nach Raumtyp
+    if (room.kind === 'room') {
+      const plan = room.style === 'tall' ? ['sculpture', 'vitrine', 'bench', 'vitrine']
+        : room.flavor === 'gallery' ? ['vitrine', 'bench', 'sculpture'] : ['bench', 'vitrine', 'sculpture'];
+      const wallSrc = new Set(room.exhibits.filter((e) => e.type === 'image').map((e) => e.img.src));
+      const imgs = (room.section?.images || []).filter((i) => !wallSrc.has(i.src));
+      const anyImg = room.exhibits.filter((e) => e.type === 'image').map((e) => e.img);
+      room.cells.forEach(([cx, cz], i) => {
+        let what = plan[i];
+        const x = cx * CELL, z = cz * CELL;
+        if (!what || !isFree(x, z, 1.6)) return;
+        const img = what === 'vitrine' ? (imgs.shift() || anyImg[i % Math.max(1, anyImg.length)]) : null;
+        if (what === 'vitrine' && !img) what = 'sculpture';
+        if (what === 'sculpture') { furnish.sculpture(x, z); taken.push([x, z, 0.8]); }
+        else if (what === 'vitrine') {
+          const v = furnish.vitrine(x, z);
+          const ex = { type: 'image', img, section: room.section };
+          v.card.userData.exhibit = ex; v.card.userData.room = room; interactives.push(v.card);
+          imageJobs.push({ apply: (m) => v.setImage(m), url: img.src, x, z });
+          taken.push([x, z, 0.8]);
+        } else if (what === 'bench') {
+          const along = rng.chance(0.5);
+          const b = cloneModel('bench');
+          if (b) { b.position.set(x, 0, z); b.rotation.y = along ? 0 : Math.PI / 2; group.add(b); }
+          colliders.push(along
+            ? { minX: x - 1.15, maxX: x + 1.15, minZ: z - 0.3, maxZ: z + 0.3 }
+            : { minX: x - 0.3, maxX: x + 0.3, minZ: z - 1.15, maxZ: z + 1.15 });
+          taken.push([x, z, 1.2]);
+        }
+      });
+    }
+    // Pflanzen in Raumecken
+    if (room.kind === 'corridor') return;
+    let left = room.kind === 'hall' ? 4 : 3;
+    const inset = HALF - T - 0.62;
+    for (const [cx, cz] of room.cells) {
+      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        if (left <= 0) return;
+        if (own(cx + sx, cz) || own(cx, cz + sz)) continue;
+        const x = cx * CELL + sx * inset, z = cz * CELL + sz * inset;
+        if (!isFree(x, z, 0.6) || !rng.chance(room.kind === 'hall' ? 0.85 : 0.55)) continue;
+        furnish.plant(x, z); taken.push([x, z, 0.6]); left--;
+      }
+    }
   }
 
   // ---------- Mittelstück der Eingangshalle ----------
@@ -540,6 +633,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   function update(dt, t) {
     timeU.value = t;
     if (theme && theme.tick) theme.tick(dt, t);
+    furnish.tick(dt, t);
     // Hover: Tafeln/Bilder kommen leicht nach vorn, Portale leuchten auf
     for (const r of animated) {
       const target = r === hovered ? 1 : 0;
