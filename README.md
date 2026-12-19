@@ -12,10 +12,10 @@ Du kannst den Ordner aber auch auf jeden statischen Webspace laden (GitHub Pages
   - die Eingangshalle (Einleitung, Steckbrief, Stele),
   - ein Raum pro Abschnitt (Unterabschnitte hängen an ihrem Oberabschnitt),
   - zufällige Gänge, Rundwege und eine „Galerie der Verbindungen“ für weitere Links.
-  Der Zufall kommt aus `seed | Sprache | Titel`. Damit ist dasselbe Museum immer gleich aufgebaut.
+  Der Zufall kommt aus einem festen Seed plus Sprache und Titel. Damit ist jeder Flügel für alle Besucher immer gleich aufgebaut.
 - **3D:** `js/world.js` baut die Räume mit Three.js. Exponate sind Texttafeln, gerahmte Bilder und Türen zu verlinkten Artikeln.
 - **Verlinkt:** Jede blaue Tür öffnet den Flügel des verlinkten Artikels. „Zurück“ bringt dich in den vorigen Flügel.
-  Die URL (`#de/Eiffelturm?seed=1`) kann man teilen.
+  Die URL (`#de/Eiffelturm`) kann man teilen.
 
 ## 3D-Modelle (Blender)
 Die Modelle in `models/` (Portal, Bank, Sockel, Strahler, Pflanze) erzeugt das Skript `blender/build_models.py`.
@@ -33,7 +33,7 @@ Inhalte: Wikipedia (CC BY-SA 4.0), Bilder: Wikimedia Commons (jeweilige Lizenz, 
 
 ## Mehrspieler
 
-Besucher im selben Flügel (gleicher Artikel, gleiche Sprache, gleicher Seed) sehen sich gegenseitig als animierte Figuren mit Namen. Den Namen stellt man auf der Startseite ein.
+Besucher im selben Flügel (gleicher Artikel, gleiche Sprache) sehen sich gegenseitig als animierte Figuren mit Namen. Den Namen stellt man auf der Startseite ein.
 
 - **Leertaste**: springen. Andere Besucher haben eine Hitbox, man läuft nicht durch sie hindurch.
 - Tasten **1–6**: winken, Daumen hoch, tanzen, springen, nicken, Kopf schütteln (die anderen sehen es).

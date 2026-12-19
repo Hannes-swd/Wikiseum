@@ -57,7 +57,6 @@
               <option value="nl">Nederlands</option>
             </select>
           </label>
-          <label title="Gleicher Seed, gleiches Museum">Seed <input id="seed" type="text" value="1" size="5" /></label>
         </div>
         <p class="fine">Texte aus Wikipedia (CC BY-SA 4.0), Bilder aus Wikimedia Commons.</p>
       </div>
@@ -73,21 +72,37 @@
 
   <!-- HUD -->
   <div id="hud" class="hidden">
-    <div id="where" class="glass">
-      <div id="where-article"></div>
-      <div id="where-room"></div>
-      <div id="where-people"></div>
-      <div id="hud-buttons">
-        <button id="btn-search">Suche</button>
-        <button id="btn-back">← Zurück</button>
-        <button id="btn-wiki">Wikipedia ↗</button>
-      </div>
-    </div>
     <canvas id="minimap" width="220" height="220" title="Karte (M)"></canvas>
     <div id="crosshair"></div>
-    <div id="clicktoplay" class="glass">Klicken, um das Museum zu betreten</div>
+    <button id="btn-menu" class="hidden" aria-label="Menü">Menü</button>
     <div id="joystick" class="hidden"><div id="stick"></div></div>
   </div>
+
+  <!-- Pausenmenü (Esc) -->
+  <section id="pause" class="hidden">
+    <aside class="start-panel pause-panel">
+      <div id="pause-kicker" class="pause-kicker">Pause</div>
+      <div id="where-article" class="pause-title"></div>
+      <div id="where-room" class="pause-room"></div>
+      <div id="where-people" class="pause-people"></div>
+      <button id="btn-resume" class="resume">Weiter</button>
+      <nav class="directory pause-nav">
+        <button id="btn-back"><span id="btn-back-label">Zurück</span><i>←</i></button>
+        <button id="btn-map"><span>Grundriss</span><i>M</i></button>
+        <button id="btn-search"><span>Anderes Thema suchen</span><i>→</i></button>
+        <button id="btn-wiki"><span>Artikel auf Wikipedia</span><i>↗</i></button>
+      </nav>
+      <dl class="keys">
+        <dt>WASD</dt><dd>gehen</dd>
+        <dt>Shift</dt><dd>rennen</dd>
+        <dt>Leertaste</dt><dd>springen</dd>
+        <dt>Klick / E</dt><dd>ansehen, Portal öffnen</dd>
+        <dt>1–6</dt><dd>winken, Daumen, tanzen, springen, nicken, Kopf schütteln</dd>
+        <dt>M</dt><dd>Grundriss</dd>
+        <dt>Esc</dt><dd>dieses Menü</dd>
+      </dl>
+    </aside>
+  </section>
 
   <!-- Große Karte -->
   <div id="bigmap" class="screen hidden">

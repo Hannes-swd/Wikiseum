@@ -72,15 +72,6 @@ button { font: inherit; cursor: pointer; }
 /* ---------- HUD ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; animation: fadein .8s ease; }
 @keyframes fadein { from { opacity: 0; } }
-#where { position: absolute; top: 16px; left: 16px; padding: 14px 16px 12px; max-width: min(46vw, 440px); pointer-events: auto; }
-#where-article { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-#where-room { font-size: 13px; color: #b5b8c8; margin-top: 3px; transition: opacity .3s; }
-#where-people { font-size: 12px; color: #8fd19e; margin-top: 4px; }
-#where-people:empty { display: none; }
-#hud-buttons { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
-#hud-buttons button { background: rgba(255,255,255,0.08); color: #eee; border: 1px solid var(--line); padding: 5px 10px; font-size: 12px; border-radius: 8px; transition: background .2s; }
-#hud-buttons button:hover { background: rgba(255,255,255,0.18); }
-#hud-buttons button:disabled { opacity: 0.35; cursor: default; }
 #minimap { position: absolute; top: 16px; right: 16px; width: 200px; height: 200px; border: 1px solid var(--line); background: rgba(14,14,18,0.6); border-radius: 50%; backdrop-filter: blur(10px); pointer-events: auto; cursor: pointer; }
 #crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.9); box-shadow: 0 0 0 1px rgba(0,0,0,0.35); transition: all .18s ease; }
 #crosshair.on { width: 26px; height: 26px; margin: -13px 0 0 -13px; background: transparent; border: 2px solid #fff; box-shadow: 0 0 16px rgba(140,170,255,0.8); }
@@ -88,7 +79,6 @@ button { font: inherit; cursor: pointer; }
 #hint:empty { display: none; }
 #help { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 16px; padding: 8px 14px; font-size: 12px; color: #c4c4ce; white-space: nowrap; }
 kbd { font-family: var(--font); font-size: 11px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); border-bottom-width: 2px; border-radius: 5px; padding: 1px 5px; margin-right: 2px; color: #fff; }
-#clicktoplay { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); padding: 12px 20px; font-size: 15px; font-weight: 600; animation: pulse 2s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 30px rgba(109,140,255,0.45); } }
 #toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); background: rgba(200,60,60,0.9); color: #fff; padding: 10px 16px; z-index: 40; border-radius: 10px; font-size: 14px; }
 #joystick { position: absolute; left: 30px; bottom: 40px; width: 120px; height: 120px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.25); backdrop-filter: blur(6px); }
@@ -142,5 +132,25 @@ kbd { font-family: var(--font); font-size: 11px; background: rgba(255,255,255,0.
   .brand { font-size: 48px; }
   #help { display: none; }
   #minimap { width: 120px; height: 120px; }
-  #where-article { font-size: 16px; }
 }
+
+/* ---------- Pausenmenü ---------- */
+#pause { position: fixed; inset: 0; z-index: 15; display: flex; background: rgba(8,8,10,0.28); animation: fadein .2s ease; }
+#pause.hidden { display: none; }
+.pause-panel { animation-duration: .35s; }
+.pause-kicker { font-size: 13px; font-weight: 600; color: #6a6a70; }
+.pause-title { font-size: 40px; font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; margin-top: 8px; overflow-wrap: anywhere; }
+.pause-room { margin-top: 10px; font-size: 15px; color: #55555b; }
+.pause-people { margin-top: 6px; font-size: 13px; font-weight: 600; color: #1d7a3a; }
+.pause-people:empty { display: none; }
+.resume { margin-top: 32px; width: 100%; border: 0; background: #111; color: #fff; font-size: 16px; font-weight: 600; padding: 15px 0; transition: background .15s; }
+.resume:hover { background: #333; }
+.pause-nav { margin-top: 28px; }
+.pause-nav button { border-top: 0; }
+.pause-nav button:first-child { border-top: 1px solid #111; }
+.pause-nav button:disabled { color: #b2b1ad; cursor: default; }
+.pause-nav button:disabled i { color: #d0cfcb; }
+.keys { margin: auto 0 0; padding-top: 32px; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 12px; color: #6a6a70; }
+.keys dt { font-weight: 700; color: #111; }
+.keys dd { margin: 0; }
+#btn-menu { position: absolute; top: 14px; left: 14px; pointer-events: auto; background: #f1f0ee; color: #111; border: 0; padding: 10px 14px; font-size: 14px; font-weight: 600; }

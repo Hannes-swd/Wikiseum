@@ -73,6 +73,7 @@ const fontsReady = Promise.race([
 
 // ---------- Zustand ----------
 const state = {
+  // Fester Seed: alle Besucher bekommen dasselbe Museum und treffen sich darin
   lang: 'de', seed: '1',
   world: null, article: null, history: [],
   x: 0, z: 0, yaw: 0, pitch: 0, h: 0, vy: 0,
@@ -98,7 +99,6 @@ nameInput.addEventListener('change', () => mp.setName(nameInput.value));
 
 function readOptions() {
   state.lang = $('lang').value;
-  state.seed = $('seed').value.trim() || '1';
 }
 
 searchInput.addEventListener('input', () => {
@@ -164,6 +164,7 @@ function showStart() {
   $('hud').classList.add('hidden');
   searchInput.focus();
   searchInput.select();
+  updateLockUi();
 }
 
 // ---------- Reisen zwischen Flügeln ----------
@@ -214,16 +215,20 @@ async function travel(title, opts = {}) {
       return;
     }
     state.attract = false;
-    mp.setWing(`${state.lang}|${article.title}|${state.seed}`);
+    mp.setWing(`${state.lang}|${article.title}`);
     endWarp(color ? null : '#20242c');
     $('start').classList.add('hidden');
     $('hud').classList.remove('hidden');
     $('where-article').textContent = article.displayTitle;
-    $('btn-back').disabled = !state.history.length;
-    $('btn-back').style.opacity = state.history.length ? 1 : 0.4;
+    const prev = state.history[state.history.length - 1];
+    $('btn-back').disabled = !prev;
+    $('btn-back-label').textContent = prev ? `Zurück zu „${prev}“` : 'Zurück';
+    state.wasLocked = false;
+    state.paused = false;
+    updateLockUi();
     if (!fromHash) {
       ignoreHash = true;
-      location.hash = `${state.lang}/${encodeURIComponent(article.title)}?seed=${encodeURIComponent(state.seed)}`;
+      location.hash = `${state.lang}/${encodeURIComponent(article.title)}`;
     }
     updateLockUi();
   } catch (err) {
@@ -245,21 +250,28 @@ function goBack() {
   travel(prev, { push: false, color: '#ff9a52' });
 }
 
-$('btn-search').addEventListener('click', showStart);
+$('btn-search').addEventListener('click', () => { state.paused = false; updateLockUi(); showStart(); });
+$('btn-resume').addEventListener('click', resume);
+$('btn-map').addEventListener('click', () => { state.paused = false; updateLockUi(); openBigMap(); });
+$('btn-menu').addEventListener('click', () => { state.paused = true; updateLockUi(); });
+// Klick neben das Menü: weiterspielen
+$('pause').addEventListener('click', (e) => { if (e.target.id === 'pause') resume(); });
+function resume() {
+  state.paused = false;
+  if (isTouch) updateLockUi(); else canvas.requestPointerLock();
+}
 $('btn-back').addEventListener('click', goBack);
 $('btn-wiki').addEventListener('click', () => {
   if (state.article) window.open(`https://${state.lang}.wikipedia.org/wiki/${encodeURIComponent(state.article.title.replace(/ /g, '_'))}`, '_blank', 'noopener');
 });
 
-// URL: #de/Titel?seed=1  (teilbar, gleiches Museum)
+// URL: #de/Titel  (teilbar; ein altes ?seed=… wird ignoriert)
 let ignoreHash = false;
 function fromHash() {
   const m = location.hash.match(/^#([a-z-]+)\/([^?]+)(?:\?seed=(.*))?$/);
   if (!m) return false;
   state.lang = m[1];
-  state.seed = m[3] ? decodeURIComponent(m[3]) : '1';
   $('lang').value = state.lang;
-  $('seed').value = state.seed;
   const title = decodeURIComponent(m[2]);
   if (state.article && state.article.title === title) return true;
   travel(title, { push: !!state.article, fromHash: true });
@@ -278,12 +290,21 @@ canvas.addEventListener('click', () => {
 });
 document.addEventListener('pointerlockchange', () => {
   state.locked = document.pointerLockElement === canvas;
+  if (state.locked) state.wasLocked = true;
   updateLockUi();
 });
-function updateLockUi() {
-  const show = !state.locked && !isTouch && !$('hud').classList.contains('hidden') &&
+// Pausenmenü: am Rechner immer, wenn die Maus frei ist (Esc), am Handy über den Menü-Knopf
+function pauseVisible() {
+  const inMuseum = !$('hud').classList.contains('hidden') && !state.attract &&
     $('detail').classList.contains('hidden') && $('bigmap').classList.contains('hidden');
-  $('clicktoplay').classList.toggle('hidden', !show);
+  return inMuseum && (isTouch ? !!state.paused : !state.locked);
+}
+function updateLockUi() {
+  const show = pauseVisible();
+  $('pause').classList.toggle('hidden', !show);
+  $('btn-menu').classList.toggle('hidden', !isTouch || show || $('hud').classList.contains('hidden'));
+  $('pause-kicker').textContent = state.wasLocked ? 'Pause' : 'Flügel';
+  $('btn-resume').textContent = state.wasLocked ? 'Weiter' : 'Betreten';
 }
 document.addEventListener('mousemove', (e) => {
   if (!state.locked) return;
@@ -487,7 +508,7 @@ function frame(now) {
   if (!state.world) { composer.render(); return; }
 
   const k = state.keys;
-  const modal = state.attract || !$('detail').classList.contains('hidden') || !$('bigmap').classList.contains('hidden');
+  const modal = state.attract || pauseVisible() || !$('detail').classList.contains('hidden') || !$('bigmap').classList.contains('hidden');
   if (state.attract) {
     // Langsame Kreisfahrt um den Sockel der Eingangshalle
     state.attractA = (state.attractA ?? 0.6) + dt * 0.05;
