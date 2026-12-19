@@ -200,7 +200,6 @@ export function createFurnisher({ group, colliders, interactives, disposables, r
     const holder = new THREE.Group(); holder.position.y = 1.5; g.add(holder);
     const card = new THREE.Mesh(geo(new THREE.PlaneGeometry(0.8, 0.8)), mat(new THREE.MeshBasicMaterial({ color: 0xd6d6d2, side: THREE.DoubleSide, toneMapped: false })));
     holder.add(card);
-    add(new THREE.Mesh(geo(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 6)), M.brass), 0, 1.22, 0, g);
     spinning.push({ obj: holder, speed: 0.35, bob: 0.03 });
     group.add(g);
     block(x, z, 0.6, 0.6);

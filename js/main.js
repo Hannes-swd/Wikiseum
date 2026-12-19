@@ -237,12 +237,21 @@ function showStart() {
 
 // ---------- Reisen zwischen Flügeln ----------
 // Warp-Übergang: Sichtfeld weitet sich, Bildschirm füllt sich mit der Portalfarbe
+// Heller Übergang wie ins Licht: weißer Kern, Portalfarbe als Ring, feine Lichtstrahlen, Rand im Museumsweiß
+function warpLayers(color, core = 0.95) {
+  const c = color || '#d9d6cf';
+  return [
+    `radial-gradient(circle at 50% 50%, rgba(255,255,255,${core}) 0%, rgba(255,255,255,0.75) 16%, transparent 46%)`,
+    `repeating-conic-gradient(from 0deg at 50% 50%, rgba(255,255,255,0) 0deg 3.2deg, rgba(255,255,255,0.32) 3.6deg 4deg, rgba(255,255,255,0) 4.4deg 7deg)`,
+    `radial-gradient(circle at 50% 50%, ${c} 0%, ${c} 30%, #f1f0ed 78%)`,
+  ].join(',');
+}
 function startWarp(color) {
-  $('warp').style.background = `radial-gradient(circle at 50% 50%, rgba(255,255,255,0.95) 0%, ${color} 35%, #050507 100%)`;
+  $('warp').style.background = warpLayers(color);
   return new Promise((resolve) => { state.warp = { dir: 1, t: state.warp?.t || 0, resolve }; });
 }
 function endWarp(color) {
-  if (color) $('warp').style.background = `radial-gradient(circle at 50% 50%, ${color} 0%, #050507 80%)`;
+  if (color) $('warp').style.background = warpLayers(color, 1);
   state.warp = { dir: -1, t: state.warp ? state.warp.t : 1 };
 }
 
@@ -251,7 +260,7 @@ async function travel(title, opts = {}) {
   if (state.busy) { if (!backdrop) state.pendingTravel = [title, opts]; return; }
   state.busy = true;
   closeDetail(false);
-  const warpIn = state.world && !backdrop ? startWarp(color || '#7aa7ff') : Promise.resolve();
+  const warpIn = state.world && !backdrop ? startWarp(color) : Promise.resolve();
   const slow = backdrop ? null : setTimeout(() => {
     $('loading-text').textContent = tr('opening', { title });
     $('loading').classList.remove('hidden');
@@ -293,7 +302,7 @@ async function travel(title, opts = {}) {
     }
     state.attract = false;
     mp.setWing(`${state.lang}|${article.title}`);
-    endWarp(color ? null : '#20242c');
+    endWarp(color ? null : '#f4f3f0');
     $('start').classList.add('hidden');
     $('hud').classList.remove('hidden');
     $('where-article').textContent = article.displayTitle;
@@ -709,7 +718,7 @@ function updateWarp(dt) {
   const e = w ? ease(w.t) : 0;
   $('warp').style.opacity = e.toFixed(3);
   $('warp').style.display = e > 0.001 ? 'block' : 'none';
-  $('warp').style.transform = `scale(${1 + e * 0.6})`;
+  $('warp').style.transform = `scale(${1 + e * 0.6}) rotate(${e * 14}deg)`;
   const fov = 70 + e * 50;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 }
