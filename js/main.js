@@ -961,6 +961,27 @@ const BACKDROP_MAX = 400;
 const NOT_ARTICLE = /^(Main_Page|Hauptseite|Accueil|Portada|Pagina_principale|Hoofdpagina|Wikipedia|Special|Spezial|-|Cookie_statement|Undefined|XXX.*)$/i;
 const ADULT = /porn|xxx|xvideos|xhamster|hentai|onlyfans|sex|erotic|nude|nackt|Rule_34/i;
 const backdropLoading = {};
+// Nur weltweit bekannte Artikel: gibt es in mindestens so vielen Wikipedia-Sprachen
+const BACKDROP_MIN_LANGS = 70;
+async function onlyFamous(lang, titles) {
+  const keep = [];
+  for (let i = 0; i < titles.length; i += 50) {
+    const batch = titles.slice(i, i + 50);
+    const url = `https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=sitelinks&sites=${lang}wiki&titles=${encodeURIComponent(batch.join('|'))}`;
+    try {
+      const d = await (await fetch(url)).json();
+      const ok = new Set();
+      for (const e of Object.values(d.entities || {})) {
+        const n = Object.keys(e.sitelinks || {}).filter((k) => /^[a-z_]+wiki$/.test(k) && !/^(commons|species|meta|sources|wikidata)wiki$/.test(k)).length;
+        const t = e.sitelinks?.[lang + 'wiki']?.title;
+        if (t && n >= BACKDROP_MIN_LANGS) ok.add(t);
+      }
+      keep.push(...batch.filter((t) => ok.has(t)));
+    } catch {}
+    if (keep.length >= BACKDROP_MAX) break;
+  }
+  return keep.slice(0, BACKDROP_MAX);
+}
 function backdropList(lang) {
   if (BACKDROPS[lang]?.length > 40) return Promise.resolve(BACKDROPS[lang]);
   if (backdropLoading[lang]) return backdropLoading[lang];
@@ -969,7 +990,7 @@ function backdropList(lang) {
     for (let back = 1; back <= 2; back++) {
       const m = new Date(d.getFullYear(), d.getMonth() - back, 1);
       const ym = `${m.getFullYear()}/${String(m.getMonth() + 1).padStart(2, '0')}`;
-      const key = `wikiseum:top:${lang}:${ym}`;
+      const key = `wikiseum:famous:${lang}:${ym}`;
       try {
         const cached = JSON.parse(localStorage.getItem(key) || 'null');
         if (cached?.length) { BACKDROPS[lang] = cached; return cached; }
@@ -978,11 +999,15 @@ function backdropList(lang) {
         const items = (await r.json()).items?.[0]?.articles || [];
         const list = items.map((x) => x.article)
           .filter((t) => !t.includes(':') && !NOT_ARTICLE.test(t) && !ADULT.test(t) && !/^(List_of|Liste_|Liste_des|Lista_de|Lijst_van|Deaths_in|Todesf|Nekrolog|Nécrologie|Necrologi|Fallecidos|Overleden)/i.test(t))
-          .slice(0, BACKDROP_MAX).map((t) => t.replace(/_/g, ' '));
-        if (list.length < 40) continue;
-        BACKDROPS[lang] = list;
-        try { localStorage.setItem(key, JSON.stringify(list)); } catch {}
-        return list;
+          .map((t) => t.replace(/_/g, ' '));
+        const famous = await onlyFamous(lang, list);
+        // zu wenige? mit den Meistgelesenen auffüllen, damit es nie leer ist
+        const final = famous.length >= 40 ? famous : [...new Set([...famous, ...list])].slice(0, BACKDROP_MAX);
+        if (final.length < 40) continue;
+        const list2 = final;
+        BACKDROPS[lang] = list2;
+        try { localStorage.setItem(key, JSON.stringify(list2)); for (const k of Object.keys(localStorage)) if (k.startsWith('wikiseum:top:')) localStorage.removeItem(k); } catch {}
+        return list2;
       } catch {}
     }
     return BACKDROPS[lang] || null;
@@ -1034,7 +1059,9 @@ function scheduleBackdrop(delay = BACKDROP_SECONDS * 1000) {
 // Beim Laden der Seite immer ins Hauptmenü, auch wenn in der Adresse ein Artikel steht
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 showStart();
-backdropList(state.lang).then(() => travel(pickBackdrop(), { push: false, backdrop: true })).then(scheduleBackdrop);
+// Liste im Hintergrund holen; bis sie da ist, gilt die kleine Ersatzliste
+backdropList(state.lang);
+travel(pickBackdrop(), { push: false, backdrop: true }).then(() => scheduleBackdrop());
 
 // Beim Zurückkehren zum Tab: hängenden Übergang aufräumen (Browser pausiert Animationen im Hintergrund)
 document.addEventListener('visibilitychange', () => {
