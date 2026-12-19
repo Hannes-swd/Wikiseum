@@ -193,7 +193,17 @@ kbd { font-family: var(--font); font-size: 11px; background: rgba(255,255,255,0.
 .code-row #duo-code { flex: 1; min-width: 0; font: inherit; font-size: 24px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; padding: 6px 0 10px; border: 0; background: transparent; color: #111; outline: none; }
 .code-row #duo-code::placeholder { letter-spacing: 0; text-transform: none; font-weight: 600; color: #b9b8b4; }
 .lobby { margin-top: 28px; display: flex; flex-direction: column; }
-.lobby-code { font-size: 22px; font-weight: 800; letter-spacing: 0.14em; color: #111 !important; }
+.code-box { display: inline-flex; align-items: center; gap: 4px; }
+.lobby-code { display: inline-flex; align-items: center; gap: 8px; padding: 2px 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 22px; font-weight: 800; letter-spacing: 0.14em; color: #111 !important; cursor: pointer; transition: background .15s; }
+.lobby-code:hover { background: rgba(17,17,17,.07); }
+.lobby-code .copy-ic { display: inline-flex; color: #77777d; opacity: 0; transition: opacity .15s; }
+.lobby-code:hover .copy-ic, .lobby-code:focus-visible .copy-ic { opacity: 1; }
+.lobby-code.copied .copy-ic { color: #1f8a4c; opacity: 1; }
+.eye { display: inline-flex; padding: 6px; border: 0; border-radius: 8px; background: transparent; color: #55555b; cursor: pointer; }
+.eye:hover { background: rgba(17,17,17,.07); color: #111; }
+.eye .eye-open { display: none; }
+.eye.masked .eye-open { display: block; }
+.eye.masked .eye-shut { display: none; }
 .lobby-route { margin-top: 14px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
 .lobby-players { list-style: none; margin: 12px 0 0; padding: 0; }
 .lobby-players li { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #d9d8d4; font-size: 15px; font-weight: 600; }

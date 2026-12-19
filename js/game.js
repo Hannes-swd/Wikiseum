@@ -41,6 +41,23 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
   let room = null;  // Raum für den Wettlauf zu zweit
   let timer = 0;
   let seg = 'solo';
+  let codeShown = false;
+  $('lobby-eye').addEventListener('click', () => {
+    codeShown = !codeShown;
+    $('lobby-eye').classList.toggle('masked', !codeShown);
+    $('lobby-eye').title = codeShown ? t('hideCode') : t('showCode');
+    if (room) renderLobby();
+  });
+  $('lobby-code').addEventListener('click', async () => {
+    if (!room) return;
+    try { await navigator.clipboard.writeText(room.code); } catch {
+      const ta = Object.assign(document.createElement('textarea'), { value: room.code });
+      document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    $('lobby-code').classList.add('copied');
+    setTimeout(() => $('lobby-code').classList.remove('copied'), 1200);
+    toast(t('codeCopied'));
+  });
 
   // ---------- Ansichten im Startmenü ----------
   function showView(name) {
@@ -195,7 +212,8 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
     document.querySelectorAll('.mode-pick').forEach((el) => el.classList.toggle('hidden', inRoom));
     document.querySelector('.route-fields').classList.toggle('hidden', inRoom);
     if (!inRoom) return;
-    $('lobby-code').textContent = room.code;
+    // Code verdeckt (z. B. beim Streamen); Auge zeigt ihn, Klick kopiert ihn
+    $('lobby-code-text').textContent = codeShown ? room.code : '•'.repeat(room.code.length);
     $('lobby-route').textContent = room.route ? `${room.route.start} → ${room.route.target}` : t('waitRoute');
     const players = [`<li>${who(mp.me.name, isAdmin())} <small>${t('you')}${room.host ? ', ' + t('host') : ''}</small></li>`]
       .concat([...room.others.values()].map((o) => `<li>${o.admin ? STAR : ''}${esc(o.name)} <small>${o.host ? t('host') : t('present')}</small></li>`));
@@ -203,7 +221,7 @@ export function createGame({ mp, account, getLang, enter, showStart, releaseMous
     const n = room.others.size;
     $('lobby-count').textContent = t('playersOf', { n: n + 1, max: 20 });
     $('lobby-note').textContent = !room.joined ? t('connecting')
-      : room.host ? (n ? t('lobbyAllHere', { n: n + 1 }) : t('lobbyGiveCode', { code: room.code }))
+      : room.host ? (n ? t('lobbyAllHere', { n: n + 1 }) : t('lobbyGiveCode', { code: '' }))
         : (room.route ? t('lobbyHostStarts') : t('lobbyWaitHost'));
     $('lobby-go').classList.toggle('hidden', !room.host);
     $('lobby-go').disabled = !n;
