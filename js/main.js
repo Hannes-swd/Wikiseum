@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isBlockedTitle } from './safe.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -267,6 +268,8 @@ async function travel(title, opts = {}) {
   }, state.world ? 1200 : 0);
   try {
     const [article, models] = await Promise.all([loadArticle(state.lang, title), modelsReady, fontsReady]);
+    // Jugendschutz: gesperrte Artikel werden nicht betreten
+    if (article.blocked) throw Object.assign(new Error('blocked'), { blocked: true });
     await warpIn;
     // Vom Startmenü aus beginnt ein neuer Rundgang; Hintergrund-Flügel zählen nicht als „zurück“
     if (state.attract && !backdrop) state.history = [];
@@ -320,7 +323,7 @@ async function travel(title, opts = {}) {
   } catch (err) {
     console.error(err);
     // Hintergrund-Flügel im Startmenü: Fehler still übergehen, der nächste kommt ja gleich
-    if (!backdrop) toast(tr('loadFail', { title, err: err.message }));
+    if (!backdrop) toast(err.blocked ? tr('blockedArticle', { title }) : tr('loadFail', { title, err: err.message }));
     if (state.warp) endWarp();
     if (!state.world) showStart();
   } finally {
@@ -1007,7 +1010,7 @@ function backdropList(lang) {
         if (!r.ok) continue;
         const items = (await r.json()).items?.[0]?.articles || [];
         const list = items.map((x) => x.article)
-          .filter((t) => !t.includes(':') && !NOT_ARTICLE.test(t) && !ADULT.test(t) && !/^(List_of|Liste_|Liste_des|Lista_de|Lijst_van|Deaths_in|Todesf|Nekrolog|Nécrologie|Necrologi|Fallecidos|Overleden)/i.test(t))
+          .filter((t) => !t.includes(':') && !NOT_ARTICLE.test(t) && !ADULT.test(t) && !isBlockedTitle(t) && !/^(List_of|Liste_|Liste_des|Lista_de|Lijst_van|Deaths_in|Todesf|Nekrolog|Nécrologie|Necrologi|Fallecidos|Overleden)/i.test(t))
           .map((t) => t.replace(/_/g, ' '));
         const famous = await onlyFamous(lang, list);
         // zu wenige? mit den Meistgelesenen auffüllen, damit es nie leer ist

@@ -580,3 +580,14 @@ export function setLang(lang) {
   for (const f of listeners) f(lang);
 }
 export const onLangChange = (f) => listeners.push(f);
+
+// Jugendschutz
+const SAFE_T = {
+  de: { blockedArticle: '„{title}“ ist im Wikiseum ausgeblendet.' },
+  en: { blockedArticle: '“{title}” is hidden in the Wikiseum.' },
+  fr: { blockedArticle: '« {title} » est masqué dans le Wikiseum.' },
+  es: { blockedArticle: '«{title}» está oculto en el Wikiseum.' },
+  it: { blockedArticle: '«{title}» è nascosto nel Wikiseum.' },
+  nl: { blockedArticle: '“{title}” is verborgen in het Wikiseum.' },
+};
+for (const l of Object.keys(SAFE_T)) Object.assign(T[l], SAFE_T[l]);

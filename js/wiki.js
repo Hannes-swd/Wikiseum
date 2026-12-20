@@ -1,6 +1,8 @@
 // Wikipedia laden und in Museums-Inhalte zerlegen.
 // Nutzt die offene MediaWiki-API (kein Schlüssel nötig, CORS über origin=*).
 
+import { isBlockedTitle, isBlockedCategory, isBlockedImage } from './safe.js';
+
 const cache = new Map();
 
 const api = (lang) => `https://${lang}.wikipedia.org/w/api.php`;
@@ -15,7 +17,7 @@ export async function searchTitles(lang, query) {
   if (!query.trim()) return [];
   const url = `${api(lang)}?action=opensearch&format=json&origin=*&namespace=0&limit=8&search=${encodeURIComponent(query)}`;
   const data = await getJson(url);
-  return data[1] || [];
+  return (data[1] || []).filter((t) => !isBlockedTitle(t));
 }
 
 // Echte Artikel zu einer Eingabe: Titel, Kurzbeschreibung, kleines Bild.
@@ -25,7 +27,7 @@ function toPages(data) {
   const pages = (data.query?.pages || []).filter((p) => !p.missing && p.ns === 0);
   pages.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
   const seen = new Set();
-  return pages.filter((p) => !seen.has(p.title) && seen.add(p.title))
+  return pages.filter((p) => !isBlockedTitle(p.title) && !seen.has(p.title) && seen.add(p.title))
     .map((p) => ({ title: p.title, desc: p.description || '', thumb: p.thumbnail?.source || '' }));
 }
 export async function searchPages(lang, query) {
@@ -45,9 +47,10 @@ export async function pageInfo(lang, title) {
 }
 
 export async function randomTitle(lang) {
-  const url = `${api(lang)}?action=query&format=json&origin=*&list=random&rnnamespace=0&rnlimit=1`;
+  const url = `${api(lang)}?action=query&format=json&origin=*&list=random&rnnamespace=0&rnlimit=10`;
   const data = await getJson(url);
-  return data.query.random[0].title;
+  const ok = data.query.random.map((r) => r.title).filter((t) => !isBlockedTitle(t));
+  return ok[0] || data.query.random[0].title;
 }
 
 // Vorschaubilder für viele Artikel auf einmal (für die Portale), je 50 Titel pro Anfrage.
@@ -111,7 +114,7 @@ function collectLinks(el, into) {
     let t = a.getAttribute('href').slice(6).split('#')[0];
     try { t = decodeURIComponent(t); } catch { return; }
     t = t.replace(/_/g, ' ').trim();
-    if (!t || BAD_NS.test(t)) return;
+    if (!t || BAD_NS.test(t) || isBlockedTitle(t)) return;
     into.push(t);
   });
 }
@@ -137,6 +140,7 @@ function extractImages(el, into) {
     const fh = parseInt(img.getAttribute('data-file-height') || '0', 10);
     const w = parseInt(img.getAttribute('width') || '0', 10);
     if (fw < 120 || fh < 80 || w < 60) return; // Icons, Flaggen usw.
+    if (isBlockedImage(img.getAttribute('src')) || isBlockedImage(img.getAttribute('alt'))) return;
     const holder = img.closest('figure, .thumb, .gallerybox, li, td') || el;
     const capEl = holder.querySelector('figcaption, .thumbcaption, .gallerytext');
     let caption = capEl ? cleanText(capEl) : (img.getAttribute('alt') || '');
@@ -146,6 +150,7 @@ function extractImages(el, into) {
     if (fileLink && fileLink.getAttribute('href')) {
       try { file = decodeURIComponent(fileLink.getAttribute('href').split('/').pop()); } catch { /* ignore */ }
     }
+    if (isBlockedImage(file) || isBlockedTitle(caption)) return;
     into.push({ src: bestImageUrl(img), caption, w: fw, h: fh, file });
   });
 }
@@ -173,7 +178,7 @@ export const isArticleCached = (lang, title) => cache.has(lang + ':' + title);
 async function fetchArticle(lang, title, key) {
 
   const url = `${api(lang)}?action=parse&format=json&formatversion=2&origin=*&redirects=1` +
-    `&prop=text|displaytitle|properties&disableeditsection=1&disabletoc=1&page=${encodeURIComponent(title)}`;
+    `&prop=text|displaytitle|properties|categories&disableeditsection=1&disabletoc=1&page=${encodeURIComponent(title)}`;
   const data = await getJson(url);
   if (data.error) throw new Error(data.error.info || 'Artikel nicht gefunden');
 
@@ -267,7 +272,10 @@ async function fetchArticle(lang, title, key) {
   // Wikidata-ID (für besondere Raum-Designs); kommt je nach API-Version als Objekt oder Liste
   const pr = data.parse.properties || {};
   const qid = (Array.isArray(pr) ? (pr.find((p) => p.name === 'wikibase_item') || {})['*'] : pr.wikibase_item) || null;
-  const article = { lang, title: data.parse.title, displayTitle, qid, sections: finalSections };
+  // Jugendschutz: Artikel zu Sexualität usw. werden gesperrt (Titel oder Kategorie)
+  const cats = (data.parse.categories || []).map((c) => c.category || c['*'] || '');
+  const blocked = isBlockedTitle(data.parse.title) || isBlockedTitle(title) || cats.some(isBlockedCategory);
+  const article = { lang, title: data.parse.title, displayTitle, qid, blocked, sections: finalSections };
   remember(lang + ':' + data.parse.title, Promise.resolve(article));
   return article;
 }
