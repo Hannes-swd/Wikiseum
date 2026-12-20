@@ -591,3 +591,14 @@ const SAFE_T = {
   nl: { blockedArticle: '“{title}” is verborgen in het Wikiseum.' },
 };
 for (const l of Object.keys(SAFE_T)) Object.assign(T[l], SAFE_T[l]);
+
+// Grundriss im Wettlauf
+const TP_T = {
+  de: { noTeleport: 'Im Wettlauf kannst du nicht über den Grundriss springen.' },
+  en: { noTeleport: 'You can’t jump via the floor plan during a race.' },
+  fr: { noTeleport: 'Pendant une course, impossible de sauter via le plan.' },
+  es: { noTeleport: 'Durante una carrera no puedes saltar con el plano.' },
+  it: { noTeleport: 'Durante una gara non puoi saltare con la pianta.' },
+  nl: { noTeleport: 'Tijdens een race kun je niet via de plattegrond springen.' },
+};
+for (const l of Object.keys(TP_T)) Object.assign(T[l], TP_T[l]);

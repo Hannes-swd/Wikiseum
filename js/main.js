@@ -833,16 +833,32 @@ function drawPlan(ctx, w, h, cx, cz, scale, opts = {}) {
     ctx.fillStyle = p.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(qx, qz, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
-  // Spieler
+  // Spieler: Blickkegel und Pfeil
   const [px, pz] = toS(state.x, state.z);
+  const k = (opts.labels ? 2.1 : 1.15) * devicePixelRatio;
   ctx.save();
   ctx.translate(px, pz);
   ctx.rotate(-state.yaw);
+  const reach = Math.max(34 * k, cs * 0.9), spread = 0.6;
+  const cone = ctx.createRadialGradient(0, 0, 0, 0, 0, reach);
+  cone.addColorStop(0, 'rgba(255,90,54,0.55)');
+  cone.addColorStop(1, 'rgba(255,90,54,0)');
+  ctx.fillStyle = cone;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, reach, -Math.PI / 2 - spread, -Math.PI / 2 + spread); ctx.closePath(); ctx.fill();
+  ctx.scale(k, k);
+  if (opts.labels) {
+    // großer Grundriss: Ring um den eigenen Standort, damit man sich sofort findet
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(0, 0, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 4;
   ctx.fillStyle = '#ff5a36';
   ctx.strokeStyle = '#fff';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(6, 7); ctx.lineTo(0, 3); ctx.lineTo(-6, 7); ctx.closePath();
-  ctx.fill(); ctx.stroke();
+  ctx.lineWidth = 1.6;
+  ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(6.5, 7); ctx.lineTo(0, 3.5); ctx.lineTo(-6.5, 7); ctx.closePath();
+  ctx.fill(); ctx.shadowBlur = 0; ctx.stroke();
   ctx.restore();
 }
 // Beschriftungen als dunkle Schildchen; jedes sucht sich eine freie Zelle seines Raums, damit nichts überlappt
@@ -911,7 +927,7 @@ function roomAtScreen(e) {
 }
 big.addEventListener('mousemove', (e) => {
   if (!bigView || !state.world) return;
-  const r = roomAtScreen(e);
+  const r = canTeleport() ? roomAtScreen(e) : null;
   big.style.cursor = r ? 'var(--cur-ring)' : 'var(--cur-dot)';
   if (r !== bigHover) { bigHover = r; redrawBigMap(); }
 });
@@ -939,7 +955,12 @@ function closeBigMap() {
   $('bigmap').classList.add('hidden');
   updateLockUi();
 }
+// Im Wettlauf ist Springen über den Grundriss verboten, sonst erlaubt
+function canTeleport() {
+  try { return !game.running(); } catch { return true; }
+}
 big.addEventListener('click', (e) => {
+  if (!canTeleport()) { if (roomAtScreen(e)) toast(tr('noTeleport')); return; }
   const r = roomAtScreen(e);
   if (!r) return;
   const [gx, gz] = r.cells[0];
