@@ -381,14 +381,14 @@ canvas.addEventListener('click', () => {
 });
 document.addEventListener('pointerlockchange', () => {
   state.locked = document.pointerLockElement === canvas;
-  if (state.locked) state.wasLocked = true;
+  if (state.locked) { state.wasLocked = true; state.skipPause = false; }
   updateLockUi();
 });
 // Pausenmenü: am Rechner immer, wenn die Maus frei ist (Esc), am Handy über den Menü-Knopf
 function pauseVisible() {
   const inMuseum = !$('hud').classList.contains('hidden') && !state.attract &&
     $('detail').classList.contains('hidden') && $('bigmap').classList.contains('hidden') && $('result').classList.contains('hidden');
-  return inMuseum && (isTouch ? !!state.paused : !state.locked);
+  return inMuseum && !state.skipPause && (isTouch ? !!state.paused : !state.locked);
 }
 function updateLockUi() {
   const show = pauseVisible();
@@ -420,7 +420,11 @@ document.addEventListener('keydown', (e) => {
   }
   const emote = { Digit1: 'wave', Digit2: 'thumbs', Digit3: 'dance', Digit4: 'jump', Digit5: 'yes', Digit6: 'no' }[e.code];
   if (emote && state.world && !state.attract) mp.emote(emote);
-  if (e.code === 'Escape') { closeDetail(); closeBigMap(); }
+  if (e.code === 'Escape') {
+    const anyOpen = !$('detail').classList.contains('hidden') || !$('bigmap').classList.contains('hidden');
+    if (!anyOpen && state.skipPause) { state.skipPause = false; updateLockUi(); }
+    closeDetail(); closeBigMap();
+  }
   if ((e.code === 'KeyE' || e.code === 'Enter') && state.hover && state.locked) interact(state.hover.userData.exhibit, state.hover.userData.room);
 });
 document.addEventListener('keyup', (e) => { state.keys[e.code] = false; });
@@ -925,8 +929,34 @@ function roomAtScreen(e) {
   const sx = (e.clientX - rect.left) * devicePixelRatio, sy = (e.clientY - rect.top) * devicePixelRatio;
   return state.world.roomAt(bigView.cx + (sx - big.width / 2) / bigView.scale, bigView.cz + (sy - big.height / 2) / bigView.scale);
 }
+// Zoomen mit dem Mausrad (zur Maus hin), Verschieben durch Ziehen
+big.addEventListener('wheel', (e) => {
+  if (!bigView) return;
+  e.preventDefault();
+  const rect = big.getBoundingClientRect();
+  const sx = (e.clientX - rect.left) * devicePixelRatio, sy = (e.clientY - rect.top) * devicePixelRatio;
+  const wx = bigView.cx + (sx - big.width / 2) / bigView.scale, wz = bigView.cz + (sy - big.height / 2) / bigView.scale;
+  const ns = Math.max(bigView.min, Math.min(bigView.min * 8, bigView.scale * Math.exp(-e.deltaY * 0.0015)));
+  bigView.scale = ns;
+  bigView.cx = wx - (sx - big.width / 2) / ns; bigView.cz = wz - (sy - big.height / 2) / ns;
+  redrawBigMap();
+}, { passive: false });
+let bigDrag = null;
+big.addEventListener('mousedown', (e) => { if (bigView) bigDrag = { x: e.clientX, y: e.clientY, cx: bigView.cx, cz: bigView.cz, moved: false }; });
+window.addEventListener('mouseup', () => { setTimeout(() => { bigDrag = null; }, 0); });
 big.addEventListener('mousemove', (e) => {
   if (!bigView || !state.world) return;
+  if (bigDrag && (e.buttons & 1)) {
+    const dx = e.clientX - bigDrag.x, dy = e.clientY - bigDrag.y;
+    if (Math.hypot(dx, dy) > 4) bigDrag.moved = true;
+    if (bigDrag.moved) {
+      bigView.cx = bigDrag.cx - dx * devicePixelRatio / bigView.scale;
+      bigView.cz = bigDrag.cz - dy * devicePixelRatio / bigView.scale;
+      big.style.cursor = 'grabbing';
+      redrawBigMap();
+      return;
+    }
+  }
   const r = canTeleport() ? roomAtScreen(e) : null;
   big.style.cursor = r ? 'var(--cur-ring)' : 'var(--cur-dot)';
   if (r !== bigHover) { bigHover = r; redrawBigMap(); }
@@ -935,6 +965,7 @@ big.addEventListener('mouseleave', () => { bigHover = null; redrawBigMap(); });
 function openBigMap() {
   $('bigmap').classList.remove('hidden');
   $('bigmap-title').textContent = tr('floorplan') + ': ' + state.article.displayTitle;
+  $('bigmap-hint').textContent = canTeleport() ? tr('bigmapHint') : tr('noTeleport');
   bigHover = null;
   document.exitPointerLock?.();
   const rect = big.getBoundingClientRect();
@@ -946,13 +977,19 @@ function openBigMap() {
   }
   const wx = (maxX - minX + 1) * CELL, wz = (maxZ - minZ + 1) * CELL;
   const scale = Math.min(big.width / wx, big.height / wz) * 0.92;
-  bigView = { cx: (minX + maxX) / 2 * CELL, cz: (minZ + maxZ) / 2 * CELL, scale };
+  bigView = { cx: (minX + maxX) / 2 * CELL, cz: (minZ + maxZ) / 2 * CELL, scale, min: scale };
   redrawBigMap();
   updateLockUi();
 }
 function closeBigMap() {
   if ($('bigmap').classList.contains('hidden')) return;
   $('bigmap').classList.add('hidden');
+  // direkt weiterspielen statt Pausenmenü: Maus wieder fangen; klappt das nicht (z. B. nach Esc),
+  // bleibt das Menü zu und ein Klick ins Bild geht weiter
+  if (!isTouch && state.world && !state.attract) {
+    state.skipPause = true;
+    try { const p = canvas.requestPointerLock(); if (p?.catch) p.catch(() => {}); } catch { /* ohne Nutzeraktion nicht erlaubt */ }
+  }
   updateLockUi();
 }
 // Im Wettlauf ist Springen über den Grundriss verboten, sonst erlaubt
@@ -960,6 +997,7 @@ function canTeleport() {
   try { return !game.running(); } catch { return true; }
 }
 big.addEventListener('click', (e) => {
+  if (bigDrag?.moved) return; // war ein Ziehen, kein Klick
   if (!canTeleport()) { if (roomAtScreen(e)) toast(tr('noTeleport')); return; }
   const r = roomAtScreen(e);
   if (!r) return;

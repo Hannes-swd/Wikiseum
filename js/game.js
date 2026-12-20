@@ -158,11 +158,8 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
   // ---------- Wettlauf zu zweit ----------
   const signedIn = () => !!account()?.signedIn?.();
   function updateDuoNote() {
-    const ok = signedIn();
-    $('duo-note').textContent = ok
-      ? t('duoNoteIn')
-      : t('duoNoteOut');
-    $('duo-create').textContent = ok ? t('createRoom') : t('signIn');
+    $('duo-note').textContent = t('duoNoteIn');
+    $('duo-create').textContent = t('createRoom');
   }
   async function needLogin() {
     if (signedIn()) return false;
@@ -173,13 +170,11 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
   const newCode = () => Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 
   $('duo-create').addEventListener('click', async () => {
-    if (await needLogin()) return;
     const route = await resolveRoute(getLang());
     if (!route) return;
     joinRoom(newCode(), { host: true, route });
   });
   $('duo-join').addEventListener('click', async () => {
-    if (await needLogin()) return;
     const code = $('duo-code').value.trim().toUpperCase();
     if (code.length < 4) { toast(t('enterCode')); return; }
     joinRoom(code, { host: false, route: null });
@@ -194,8 +189,8 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
   });
 
   async function joinRoom(code, { host, route }) {
-    const token = await account()?.getToken?.();
-    if (!token) { toast(t('err.login')); return; }
+    // Anmeldung ist freiwillig (nur für den Admin-Stern)
+    const token = signedIn() ? await account().getToken().catch(() => null) : null;
     if (!mp.connected()) { toast(t('noServer')); return; }
     room = { code, host, route, others: new Map(), joined: false };
     mp.sendRaw({ t: 'r-join', code, token, name: mp.me.name });
@@ -233,8 +228,8 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
   mp.onOpen(async () => {
     // nach einem Verbindungsabbruch wieder in den Raum
     if (!room) return;
-    const token = await account()?.getToken?.();
-    if (token) mp.sendRaw({ t: 'r-join', code: room.code, token, name: mp.me.name });
+    const token = signedIn() ? await account().getToken().catch(() => null) : null;
+    mp.sendRaw({ t: 'r-join', code: room.code, token, name: mp.me.name });
   });
   mp.onRace((m) => {
     if (m.t === 'r-err') { toast(serverError(m, m.error)); room = null; renderLobby(); return; }
