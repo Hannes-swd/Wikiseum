@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Privacy – Wikiseum</title>
+  <meta name="robots" content="noindex" />
+  <style>
+    body { margin: 0; background: #f1f0ed; color: #111; font: 16px/1.65 'Inter', 'Segoe UI', system-ui, sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 56px 24px 80px; }
+    h1 { font-size: 40px; line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 8px; }
+    h2 { font-size: 20px; margin: 40px 0 8px; }
+    h3 { font-size: 16px; margin: 24px 0 4px; }
+    p, li { color: #2b2b2e; }
+    ul { padding-left: 20px; }
+    code { background: #e4e2dd; padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+    a { color: #111; }
+    .lead { color: #55555b; margin-bottom: 32px; }
+    .back { display: inline-block; margin-bottom: 32px; padding: 6px 14px; border: 1px solid rgba(17,17,17,.14); border-radius: 999px; background: #fff; text-decoration: none; font-size: 14px; }
+    .en { margin-top: 64px; padding-top: 24px; border-top: 1px solid rgba(17,17,17,.12); }
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">‹ Back to Wikiseum</a>
+  <h1>Privacy</h1>
+  <p class="lead">Last updated: December 2026. Wikiseum is a private hobby project with no company, no income and no ads. There is no tracking and there are no analytics tools. <a href="/datenschutz.html" lang="de">Deutsche Fassung</a></p>
+
+  <h2>Controller</h2>
+  <p>Hannes (private person), reachable at <a href="mailto:contact@hannes-swd.com">contact@hannes-swd.com</a>.<br />
+  For questions about your data, access or deletion, just write to this address.</p>
+
+  <h2>What is stored in your browser</h2>
+  <p>Wikiseum only stores in your browser (localStorage) what the site needs to work:</p>
+  <ul>
+    <li>your display name and chosen language,</li>
+    <li>your achievements and simple counters for them (e.g. wings visited),</li>
+    <li>whether you have already seen the introduction and the storage notice,</li>
+    <li>cached lists (well-known articles, window photos) so the site loads faster.</li>
+  </ul>
+  <p>This data does not leave your browser, except your name (see multiplayer). You can delete it at any time by clearing the site data in your browser.</p>
+  <p>On your first visit you can <b>decline</b> storage. Then none of this is stored and existing data is deleted: name, language and achievements only last while the tab is open, and the introduction appears on every visit. Only the refusal itself is remembered by the tab until you close it.</p>
+  <p>If you sign in, the sign-in service Clerk sets cookies that are technically required for signing in. Without signing in, no cookies are set that are not required.</p>
+
+  <h2>Hosting</h2>
+  <p>The site is hosted by <b>Vercel Inc.</b> (USA). When you visit, Vercel processes technically necessary data such as IP address, time and requested address in order to deliver the site and protect it from abuse. The legal basis is the legitimate interest in secure operation (Art. 6(1)(f) GDPR).</p>
+
+  <h2>Content from Wikipedia</h2>
+  <p>Your browser loads texts and images directly from the <b>Wikimedia Foundation</b> (Wikipedia, Wikimedia Commons, Wikidata, USA). Wikimedia sees your IP address and which articles are loaded. The <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy" target="_blank" rel="noopener">Wikimedia Foundation privacy policy</a> applies.</p>
+
+  <h2>Other services used while loading</h2>
+  <ul>
+    <li><b>jsDelivr</b> (the three.js library, the 3D figure, language files for sign-in) – delivered through a content delivery network; your IP address is processed.</li>
+    <li><b>Google Fonts</b> (the “Inter” typeface) – the font is loaded from Google servers; your IP address is sent to Google.</li>
+  </ul>
+
+  <h2>Multiplayer and chat</h2>
+  <p>So that visitors in the same wing can see each other, your display name, colour, position and chat messages are sent in real time to the other visitors in that wing. Chat messages are not stored. For “With friends” rooms, who is in the room is stored for a few hours. A database at <b>Redis</b> (via the Vercel Marketplace) is used for this.</p>
+
+  <h2>Account (optional)</h2>
+  <p>An account is optional; everything in Wikiseum works without one. With an account, your name stays the same on all devices. Sign-in is handled by <b>Clerk Inc.</b> (USA). Clerk stores your email address, Google sign-in data if you use it, and your display name. The <a href="https://clerk.com/legal/privacy" target="_blank" rel="noopener">Clerk privacy policy</a> applies. The legal basis is your use of the account (Art. 6(1)(b) GDPR). You can have your account deleted at any time.</p>
+
+  <h2>Leaderboard</h2>
+  <p>When you finish the daily speedrun, your display name, time, number of portals, language and an internal ID (your account ID or, without an account, a random guest ID from your browser) are stored and shown on the leaderboard. Entries are deleted automatically after about nine days.</p>
+
+  <h2>Transfers to the USA</h2>
+  <p>Vercel, Clerk, Google, Wikimedia and jsDelivr may process data in the USA. Where possible this is based on the EU-US Data Privacy Framework or the providers’ standard contractual clauses.</p>
+
+  <h2>Your rights</h2>
+  <p>You have the right to access, rectification, erasure, restriction of processing, data portability and objection, and the right to lodge a complaint with a data protection supervisory authority.</p>
+</main>
+</body>
+</html>

@@ -36,7 +36,8 @@ export default async function handler(req, res) {
     if (req.method === 'GET' && a === 'daily') {
       const route = await currentRoute(url.searchParams.get('lang') || 'de');
       const token = bearer(req);
-      const uid = token ? await userFromToken(token) : null;
+      const g = String(req.headers['x-guest'] || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
+      const uid = (token ? await userFromToken(token).catch(() => null) : null) || (g.length >= 16 ? 'guest:' + g : null);
       const mine = uid ? await hget(boardKey(route), uid) : null;
       const { lang, date, start, target, en, custom } = route;
       return send(res, 200, { lang, date, start, target, en, custom, board: await board(route), mine: mine && { ms: mine.ms, portals: mine.portals }, persistent });
@@ -55,8 +56,11 @@ export default async function handler(req, res) {
     }
 
     if (req.method !== 'POST') return send(res, 405, { code: 'server', error: 'Nicht erlaubt' });
-    const uid = await userFromToken(bearer(req));
-    if (!uid) return send(res, 401, { code: 'login', error: 'Bitte zuerst anmelden.' });
+    // Konto freiwillig: ohne Anmeldung zählt eine zufällige Gast-ID aus dem Browser
+    const tok = bearer(req);
+    const guest = String(req.headers['x-guest'] || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
+    const uid = (tok ? await userFromToken(tok).catch(() => null) : null) || (guest.length >= 16 ? 'guest:' + guest : null);
+    if (!uid) return send(res, 400, { code: 'server', error: 'Gast-ID fehlt' });
     const body = await readBody(req);
 
     if (a === 'start') {
@@ -80,7 +84,7 @@ export default async function handler(req, res) {
       const prev = await hget(bk, uid);
       const better = !prev || ms < prev.ms || (ms === prev.ms && portals < prev.portals);
       const name = cleanName(body.name);
-      const admin = await isAdmin(uid);
+      const admin = uid.startsWith('guest:') ? false : await isAdmin(uid);
       if (better) await hset(bk, uid, { name, ms, portals, admin, lang: run.lang, at: Date.now() }, BOARD_TTL);
       else if (prev.name !== name || !!prev.admin !== admin) await hset(bk, uid, { ...prev, name, admin }, BOARD_TTL);
       const list = await board(run);

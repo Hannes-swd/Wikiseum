@@ -288,13 +288,30 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
   }
 
   // ---------- Tages-Speedrun ----------
+  // Ohne Konto: zufällige Gast-ID (im Browser gespeichert, bei abgelehnter Speicherung nur für diesen Tab)
+  function guestId() {
+    try {
+      let id = localStorage.getItem('wikiseum:guest') || sessionStorage.getItem('wikiseum:guest');
+      if (!id) {
+        id = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/[^a-z0-9-]/gi, '');
+        localStorage.setItem('wikiseum:guest', id);
+        sessionStorage.setItem('wikiseum:guest', id);
+      }
+      return id;
+    } catch { return 'tab' + Date.now() + Math.random().toString(36).slice(2); }
+  }
+  async function runHeaders() {
+    const h = { 'Content-Type': 'application/json', 'X-Guest': guestId() };
+    const token = signedIn() ? await account().getToken().catch(() => null) : null;
+    if (token) h.Authorization = `Bearer ${token}`;
+    return h;
+  }
   let daily = null;
   const dailyLang = () => getLang();
   async function loadDaily() {
     $('daily-note').textContent = '';
     try {
-      const token = signedIn() ? await account().getToken() : null;
-      const r = await fetch(`/api/game?a=daily&lang=${dailyLang()}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const r = await fetch(`/api/game?a=daily&lang=${dailyLang()}`, { headers: await runHeaders() });
       daily = await r.json();
       if (!r.ok) throw new Error(serverError(daily, t('err.server')));
       const d = new Date(`${daily.date}T12:00:00`);
@@ -303,7 +320,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
       $('daily-start').textContent = daily.start;
       $('daily-target').textContent = daily.target;
       renderBoard($('daily-board'), daily.board, daily.mine);
-      $('daily-go').textContent = signedIn() ? t('dailyStart') : t('dailyLoginStart');
+      $('daily-go').textContent = t('dailyStart');
       $('daily-note').textContent = daily.mine ? t('dailyMine', { time: fmtTime(daily.mine.ms), portals: plural(daily.mine.portals) }) : '';
     } catch (e) {
       $('daily-note').textContent = t('dailyDown');
@@ -319,7 +336,6 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     }).join('');
   }
   $('daily-go').addEventListener('click', async () => {
-    if (await needLogin()) return;
     if (!daily) await loadDaily();
     if (!daily?.start) return;
     begin({ mode: 'daily', start: daily.start, target: daily.target, lang: daily.lang });
@@ -362,8 +378,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
       run.path.push({ title: article.displayTitle });
       if (run.mode === 'daily') {
         try {
-          const token = await account().getToken();
-          const r = await fetch('/api/game?a=start', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ lang: run.lang }) });
+          const r = await fetch('/api/game?a=start', { method: 'POST', headers: await runHeaders(), body: JSON.stringify({ lang: run.lang }) });
           const d = await r.json();
           if (!r.ok) throw new Error(serverError(d, t('serverDown')));
           run.runId = d.runId;
@@ -412,9 +427,8 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     if (r.mode === 'daily' && r.runId && !r.offline) {
       $('res-note').textContent = t('checking');
       try {
-        const token = await account().getToken();
         const res = await fetch('/api/game?a=finish', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          method: 'POST', headers: await runHeaders(),
           body: JSON.stringify({ runId: r.runId, steps: r.steps, name: mp.me.name }),
         });
         const d = await res.json();

@@ -92,13 +92,16 @@ export function hideIntro() {
   box.remove(); box = null; step = -1;
 }
 
+export const privacyUrl = () => (document.documentElement.lang === 'de' ? '/datenschutz.html' : '/privacy.html');
+function updatePrivacyLinks() { document.querySelectorAll('a[data-privacy]').forEach((a) => { a.href = privacyUrl(); }); }
+
 function cookieBanner(then) {
   if (consent()) { then(); return; }
   const b = document.createElement('div');
   b.id = 'cookie-banner';
   b.setAttribute('role', 'region');
   const fill = () => {
-    b.innerHTML = `<p>${t('cookieText')} <a href="/datenschutz.html" target="_blank" rel="noopener">${t('privacy')}</a></p>
+    b.innerHTML = `<p>${t('cookieText')} <a href="${privacyUrl()}" target="_blank" rel="noopener">${t('privacy')}</a></p>
       <div class="cookie-actions"><button type="button" class="cookie-no">${t('cookieNo')}</button><button type="button" class="cookie-yes">${t('cookieOk')}</button></div>`;
     b.querySelector('.cookie-yes').addEventListener('click', () => { accept(); b.remove(); then(); });
     b.querySelector('.cookie-no').addEventListener('click', () => { decline(); b.remove(); then(); });
@@ -137,6 +140,8 @@ function languageStep(then) {
 }
 
 export function initIntro() {
+  updatePrivacyLinks();
+  onLangChange(updatePrivacyLinks);
   addEventListener('resize', place);
   onLangChange(() => { if (box) render(); });
   // erst der Speicher-Hinweis, danach die Einführung
