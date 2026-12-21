@@ -598,6 +598,16 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   // ---------- Bilder laden (nächste zuerst) ----------
   let active = 0, disposed = false;
   const pending = imageJobs.slice();
+  const ready = [];
+  function flushReady() {
+    // Hochladen auf die GPU kostet Zeit: pro Frame nur ein paar Bilder
+    for (let n = 0; n < 2 && ready.length; n++) {
+      const [job, m] = ready.shift();
+      if (disposed) continue;
+      try { renderer.initTexture(m.tex); } catch { /* wird beim Zeichnen nachgeholt */ }
+      job.apply(m);
+    }
+  }
   const gifs = [];
   const loadTex = (url, cb, fail, x = HALF, z = HALF) => loadMedia(url, renderer).then((m) => {
     if (disposed) { m.dispose(); return; }
@@ -611,7 +621,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     while (active < 6 && pending.length && !disposed) {
       const job = pending.shift();
       active++;
-      loadTex(job.url, (m) => { active--; job.apply(m); pump(); }, () => { active--; pump(); }, job.x, job.z);
+      loadTex(job.url, (m) => { active--; ready.push([job, m]); pump(); }, () => { active--; pump(); }, job.x, job.z);
     }
   }
 
@@ -635,6 +645,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   let hovered = null;
   function update(dt, t) {
     timeU.value = t;
+    flushReady();
     if (theme && theme.tick) theme.tick(dt, t);
     furnish.tick(dt, t);
     // Hover: Tafeln/Bilder kommen leicht nach vorn, Portale leuchten auf

@@ -69,7 +69,7 @@ async function windowPhotos() {
       const k = 'wikiseum:winphotos:v2';
       const c = JSON.parse(localStorage.getItem(k) || 'null');
       if (c && c.t > Date.now() - 7 * 864e5 && c.list.length) return c.list;
-      const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=size|url&iiurlwidth=3200&titles='
+      const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=size|url&iiurlwidth=2400&titles='
         + encodeURIComponent(MOUNTAINS.map((t) => 'File:' + t).join('|'));
       const d = await (await fetch(u)).json();
       const byTitle = new Map(Object.values(d.query?.pages || {}).filter((p) => p.imageinfo).map((p) => [p.title.slice(5), p.imageinfo[0]]));

@@ -256,6 +256,24 @@ function endWarp(color) {
   state.warp = { dir: -1, t: state.warp ? state.warp.t : 1 };
 }
 
+async function warmUp(world) {
+  try { await renderer.compileAsync(world.group, camera, scene); } catch { /* ältere Browser: beim ersten Bild */ }
+  const texs = new Set();
+  world.group.traverse((o) => {
+    const ms = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of ms) {
+      if (!m) continue;
+      for (const k of ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap']) if (m[k]?.isTexture) texs.add(m[k]);
+      if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u?.value?.isTexture) texs.add(u.value);
+    }
+  });
+  let i = 0;
+  for (const tx of texs) {
+    if (tx.image) renderer.initTexture(tx);
+    if (++i % 16 === 0) await new Promise((r) => requestAnimationFrame(r));
+  }
+}
+
 async function travel(title, opts = {}) {
   const { push = true, fromHash = false, color = null, backdrop = false } = opts;
   if (state.busy) { if (!backdrop) state.pendingTravel = [title, opts]; return; }
@@ -287,6 +305,9 @@ async function travel(title, opts = {}) {
     if (world.theme && !backdrop) achievements.unlock('theme:' + world.theme.id);
     state.article = article;
     scene.add(world.group);
+    // Shader übersetzen und Texturen hochladen, solange der Übergang das Bild verdeckt –
+    // sonst friert das erste Bild im neuen Flügel für eine halbe Sekunde ein
+    await warmUp(world);
     state.x = world.spawn.x; state.z = world.spawn.z; state.yaw = world.spawn.yaw; state.pitch = 0;
     state.vx = 0; state.vz = 0;
     state.portalCooldown = performance.now() + 1500;
