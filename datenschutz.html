@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Datenschutz – Wikiseum</title>
+  <meta name="robots" content="noindex" />
+  <style>
+    body { margin: 0; background: #f1f0ed; color: #111; font: 16px/1.65 'Inter', 'Segoe UI', system-ui, sans-serif; }
+    main { max-width: 720px; margin: 0 auto; padding: 56px 24px 80px; }
+    h1 { font-size: 40px; line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 8px; }
+    h2 { font-size: 20px; margin: 40px 0 8px; }
+    h3 { font-size: 16px; margin: 24px 0 4px; }
+    p, li { color: #2b2b2e; }
+    ul { padding-left: 20px; }
+    code { background: #e4e2dd; padding: 1px 5px; border-radius: 4px; font-size: 14px; }
+    a { color: #111; }
+    .lead { color: #55555b; margin-bottom: 32px; }
+    .back { display: inline-block; margin-bottom: 32px; padding: 6px 14px; border: 1px solid rgba(17,17,17,.14); border-radius: 999px; background: #fff; text-decoration: none; font-size: 14px; }
+    .en { margin-top: 64px; padding-top: 24px; border-top: 1px solid rgba(17,17,17,.12); }
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">‹ Zurück zum Wikiseum</a>
+  <h1>Datenschutz</h1>
+  <p class="lead">Stand: Dezember 2026. Das Wikiseum ist ein privates Hobbyprojekt ohne Firma, ohne Einnahmen und ohne Werbung. Es gibt kein Tracking und keine Analyse-Werkzeuge.</p>
+
+  <h2>Verantwortlich</h2>
+  <p>Hannes (privat), erreichbar unter <a href="mailto:contact@hannes-swd.com">contact@hannes-swd.com</a>.<br />
+  Für Fragen zu deinen Daten, Auskunft oder Löschung schreib einfach an diese Adresse.</p>
+
+  <h2>Was im Browser gespeichert wird</h2>
+  <p>Das Wikiseum speichert in deinem Browser (localStorage) nur, was die Seite zum Funktionieren braucht:</p>
+  <ul>
+    <li>deinen Anzeigenamen und die gewählte Sprache,</li>
+    <li>deine Erfolge und einfache Zähler dafür (z. B. besuchte Flügel),</li>
+    <li>ob du die Einführung und diesen Hinweis schon gesehen hast,</li>
+    <li>zwischengespeicherte Listen (bekannte Artikel, Fensterfotos), damit die Seite schneller lädt.</li>
+  </ul>
+  <p>Diese Daten verlassen deinen Browser nicht, außer dein Name (siehe Mehrspieler). Du kannst sie jederzeit löschen, indem du die Websitedaten im Browser entfernst.</p>
+  <p>Beim ersten Besuch kannst du die Speicherung <b>ablehnen</b>. Dann wird nichts davon gespeichert und vorhandene Daten werden gelöscht: Name, Sprache und Erfolge gelten nur, solange der Tab offen ist, und die Einführung erscheint bei jedem Besuch. Nur die Ablehnung selbst merkt sich der Tab, bis du ihn schließt.</p>
+  <p>Wenn du dich anmeldest, setzt der Anmeldedienst Clerk Cookies, die für die Anmeldung technisch nötig sind. Ohne Anmeldung werden keine Cookies gesetzt, die nicht nötig sind.</p>
+
+  <h2>Hosting</h2>
+  <p>Die Seite wird bei <b>Vercel Inc.</b> (USA) gehostet. Beim Aufruf verarbeitet Vercel technisch nötige Daten wie IP-Adresse, Zeitpunkt und aufgerufene Adresse, um die Seite auszuliefern und vor Missbrauch zu schützen. Rechtsgrundlage ist das berechtigte Interesse am sicheren Betrieb (Art. 6 Abs. 1 lit. f DSGVO).</p>
+
+  <h2>Inhalte von Wikipedia</h2>
+  <p>Texte und Bilder lädt dein Browser direkt von der <b>Wikimedia Foundation</b> (Wikipedia, Wikimedia Commons, Wikidata, USA). Dabei sieht Wikimedia deine IP-Adresse und welche Artikel geladen werden. Es gilt die <a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy" target="_blank" rel="noopener">Datenschutzerklärung der Wikimedia Foundation</a>.</p>
+
+  <h2>Weitere Dienste, die beim Laden genutzt werden</h2>
+  <ul>
+    <li><b>jsDelivr</b> (Programmbibliothek three.js, 3D-Figur, Sprachdateien der Anmeldung) – Auslieferung über ein Content-Delivery-Netz; dabei wird deine IP-Adresse verarbeitet.</li>
+    <li><b>Google Fonts</b> (Schriftart „Inter“) – die Schrift wird von Servern von Google geladen; dabei wird deine IP-Adresse an Google übertragen.</li>
+  </ul>
+
+  <h2>Mehrspieler und Chat</h2>
+  <p>Damit sich Besucher im selben Flügel sehen, werden dein Anzeigename, deine Farbe, deine Position und Chat-Nachrichten in Echtzeit an die anderen Besucher dieses Flügels geschickt. Chat-Nachrichten werden nicht gespeichert. Für Räume „Mit Freunden“ wird für einige Stunden gespeichert, wer im Raum ist. Dafür wird eine Datenbank bei <b>Redis</b> (über den Vercel Marketplace) genutzt.</p>
+
+  <h2>Konto (freiwillig)</h2>
+  <p>Ein Konto brauchst du nur für den Tages-Speedrun. Die Anmeldung läuft über <b>Clerk Inc.</b> (USA). Clerk speichert deine E-Mail-Adresse und, wenn du sie nutzt, Daten der Google-Anmeldung, sowie deinen Anzeigenamen. Es gilt die <a href="https://clerk.com/legal/privacy" target="_blank" rel="noopener">Datenschutzerklärung von Clerk</a>. Rechtsgrundlage ist deine Nutzung des Kontos (Art. 6 Abs. 1 lit. b DSGVO). Du kannst dein Konto jederzeit löschen lassen.</p>
+
+  <h2>Bestenliste</h2>
+  <p>Wenn du den Tages-Speedrun schaffst, werden dein Anzeigename, deine Zeit, die Zahl der Portale, die Sprache und eine interne Konto-ID gespeichert und in der Bestenliste angezeigt. Die Einträge werden nach etwa neun Tagen automatisch gelöscht.</p>
+
+  <h2>Übermittlung in die USA</h2>
+  <p>Vercel, Clerk, Google, Wikimedia und jsDelivr können Daten in den USA verarbeiten. Soweit möglich stützt sich dies auf das EU-US Data Privacy Framework bzw. Standardvertragsklauseln der Anbieter.</p>
+
+  <h2>Deine Rechte</h2>
+  <p>Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch sowie das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren.</p>
+
+  <section class="en" lang="en">
+    <h2>Privacy in short (English)</h2>
+    <p>Wikiseum is a private hobby project with no company, no income and no ads. There is no tracking. Your browser stores only what the site needs (name, language, achievements, cached lists). Content is loaded directly from Wikimedia, libraries from jsDelivr and the font from Google Fonts, which see your IP address. The site is hosted by Vercel. In multiplayer your name, colour, position and chat messages are sent live to other visitors in the same wing; chat is not stored. An account (via Clerk) is only needed for the daily speedrun; leaderboard entries are deleted after about nine days. Contact: <a href="mailto:contact@hannes-swd.com">contact@hannes-swd.com</a>.</p>
+  </section>
+</main>
+</body>
+</html>

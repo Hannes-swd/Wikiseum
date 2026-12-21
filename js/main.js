@@ -1,5 +1,7 @@
+import './consent.js';
 import * as THREE from 'three';
 import { isBlockedTitle } from './safe.js';
+import { initIntro, hideIntro } from './intro.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -327,6 +329,7 @@ async function travel(title, opts = {}) {
     state.attract = false;
     mp.setWing(`${state.lang}|${article.title}`);
     endWarp(color ? null : '#f4f3f0');
+    hideIntro();
     $('start').classList.add('hidden');
     $('hud').classList.remove('hidden');
     $('where-article').textContent = article.displayTitle;
@@ -1149,3 +1152,6 @@ document.addEventListener('visibilitychange', () => {
   if (!state.busy && state.warp && state.warp.dir > 0) endWarp();
   if (!state.busy) { $('loading').classList.add('hidden'); if (!backdropActive()) $('fade').classList.remove('on'); }
 });
+
+// Einführung und Speicher-Hinweis (nur beim ersten Besuch)
+initIntro();

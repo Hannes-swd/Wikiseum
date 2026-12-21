@@ -358,3 +358,38 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 :is(#start, #pause, #result, #bigmap, #detail) :is(input[type="text"], input[type="search"], input:not([type]), textarea) { cursor: text !important; }
 :is(#start, #pause, #result, #bigmap, #detail) :is(button:disabled, [aria-disabled="true"]) { cursor: var(--cur-dot) !important; }
 
+
+/* Einführung auf der Startseite */
+#intro { position: fixed; z-index: 60; background: #111; color: #f4f3f0; border-radius: 14px; padding: 18px 18px 14px; box-shadow: 0 18px 50px rgba(0,0,0,0.35); font-size: 14px; line-height: 1.5; animation: introIn .25s ease-out; }
+#intro h3 { margin: 4px 0 6px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+#intro p { margin: 0 0 14px; color: #d9d8d4; }
+#intro .intro-step { color: #9a9aa0; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+#intro .intro-actions { display: flex; justify-content: flex-end; gap: 8px; }
+#intro button { border: 0; border-radius: 999px; padding: 8px 16px; font: 600 13px var(--font); cursor: var(--cur-ring, pointer); }
+#intro .intro-next { background: #f4f3f0; color: #111; }
+#intro .intro-skip { background: transparent; color: #b5b4b0; }
+#intro .intro-skip:hover { color: #fff; }
+#intro .intro-arrow { position: absolute; width: 14px; height: 14px; background: #111; transform: rotate(45deg); }
+#intro[data-side="left"] .intro-arrow { left: -6px; }
+#intro[data-side="top"] .intro-arrow { top: -6px; }
+#intro[data-side="bottom"] .intro-arrow { bottom: -6px; }
+.intro-focus { outline: 3px solid #111; outline-offset: 4px; border-radius: 10px; position: relative; z-index: 2; }
+@keyframes introIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* Hinweis zur Speicherung */
+#cookie-banner { position: fixed; z-index: 70; right: 16px; bottom: 16px; max-width: 420px; display: flex; gap: 14px; align-items: center; background: #fff; color: #111; border: 1px solid rgba(17,17,17,0.12); border-radius: 14px; padding: 14px 16px; box-shadow: 0 12px 36px rgba(0,0,0,0.18); font-size: 13px; line-height: 1.45; }
+#cookie-banner p { margin: 0; }
+#cookie-banner a { color: #111; font-weight: 600; }
+#cookie-banner button { flex: none; border: 0; border-radius: 999px; padding: 9px 16px; background: #111; color: #fff; font: 600 13px var(--font); cursor: var(--cur-ring, pointer); }
+.fine.legal a { color: inherit; }
+#cookie-banner { flex-wrap: wrap; }
+#cookie-banner .cookie-actions { display: flex; gap: 8px; margin-left: auto; }
+#cookie-banner .cookie-no { background: transparent; color: #111; border: 1px solid rgba(17,17,17,0.2); }
+
+/* Erster Besuch: Sprache wählen */
+#lang-pick { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(241,240,237,0.72); backdrop-filter: blur(10px); }
+#lang-pick .lang-card { width: min(420px, 90vw); background: #fff; border-radius: 18px; padding: 26px 24px 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.18); }
+#lang-pick h3 { margin: 0 0 16px; font: 800 26px/1.1 var(--font); letter-spacing: -0.02em; color: #111; }
+#lang-pick .lang-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#lang-pick button { padding: 12px 14px; border: 1px solid rgba(17,17,17,0.14); border-radius: 12px; background: #fff; color: #111; font: 600 15px var(--font); text-align: left; cursor: var(--cur-ring, pointer); }
+#lang-pick button:hover, #lang-pick button.on { background: #111; color: #fff; border-color: #111; }

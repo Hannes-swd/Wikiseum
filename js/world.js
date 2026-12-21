@@ -506,7 +506,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     // Pflanzen in Raumecken
     if (room.kind === 'corridor') return;
     let left = room.kind === 'hall' ? 4 : 3;
-    const inset = HALF - T - 0.62;
+    const inset = HALF - T - 1.15; // genug Abstand, damit Blätter nicht durch die Wand ragen
     for (const [cx, cz] of room.cells) {
       for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         if (left <= 0) return;

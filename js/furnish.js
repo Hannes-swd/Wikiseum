@@ -134,7 +134,7 @@ export function createFurnisher({ group, colliders, interactives, disposables, r
     g.position.set(x, 0, z);
     g.rotation.y = R(0, Math.PI * 2);
     const s = kind === 'tree' ? 1 : 1.15;
-    if (kind !== 'tree') g.scale.setScalar(1.25);
+    if (kind !== 'tree') g.scale.setScalar(1.1);
     const pot = new THREE.Mesh(potGeo, potMats[rng.int(0, potMats.length - 1)]);
     pot.scale.setScalar(s);
     g.add(pot);
@@ -153,7 +153,7 @@ export function createFurnisher({ group, colliders, interactives, disposables, r
       const n = 260;
       for (let i = 0; i < n; i++) {
         const a = R(0, Math.PI * 2), u = Math.acos(R(-0.6, 1));
-        const r = R(0.25, 0.62);
+        const r = R(0.22, 0.5);
         const px = Math.sin(u) * Math.cos(a) * r, pz = Math.sin(u) * Math.sin(a) * r, py = H - 0.2 + Math.cos(u) * r * 0.85;
         dummy.position.set(px, py, pz);
         dummy.rotation.set(R(0.5, 1.5), Math.atan2(px, pz) + R(-0.5, 0.5), R(-0.4, 0.4), 'YXZ');
@@ -166,7 +166,7 @@ export function createFurnisher({ group, colliders, interactives, disposables, r
       const n = rng.int(24, 30);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + R(-0.25, 0.25);
-        const r = R(0.2, 0.78), hgt = R(0.8, 1.85) - r * 0.35;
+        const r = R(0.18, 0.55), hgt = R(0.8, 1.85) - r * 0.35;
         const tip = new THREE.Vector3(Math.cos(a) * r, hgt, Math.sin(a) * r);
         const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(Math.cos(a) * 0.05, 0.52, Math.sin(a) * 0.05),
           new THREE.Vector3(Math.cos(a) * r * 0.3, hgt * 0.95, Math.sin(a) * r * 0.3), tip);
