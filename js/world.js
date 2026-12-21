@@ -388,6 +388,9 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
         taken.push([slot.x + slot.nx * 0.9, slot.z + slot.nz * 0.9, 1.7], [slot.x + slot.nx * 2.6, slot.z + slot.nz * 2.6, 1.2]);
         continue;
       }
+      // Wand vor Tafeln und Bildern freihalten (keine Pflanze davor)
+      { const tx = -slot.nz, tz = slot.nx, hw = slot.width / 2;
+        for (let k = -1; k <= 1.001; k += 0.5) taken.push([slot.x + slot.nx * 0.3 + tx * hw * k, slot.z + slot.nz * 0.3 + tz * hw * k, 0.45]); }
       const obj = new THREE.Group();
       if (ex.type === 'text' || ex.type === 'facts') {
         const w = 1.9, h = w * 1056 / 768;
@@ -530,7 +533,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
         if (left <= 0) return;
         if (own(cx + sx, cz) || own(cx, cz + sz)) continue;
         const x = cx * CELL + sx * inset, z = cz * CELL + sz * inset;
-        if (!isFree(x, z, 0.6) || !rng.chance(room.kind === 'hall' ? 0.85 : 0.55)) continue;
+        if (!isFree(x, z, 0.9) || !rng.chance(room.kind === 'hall' ? 0.85 : 0.55)) continue;
         furnish.plant(x, z); taken.push([x, z, 0.6]); left--;
       }
     }
