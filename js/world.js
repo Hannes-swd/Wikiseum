@@ -89,6 +89,18 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   const glowTex = glowTexture();
   const furnish = createFurnisher({ group, colliders, interactives, disposables, rng: makeRng(article.title + '|furnish'), timeU });
   const taken = [];   // belegte Bodenpunkte [x, z, r], damit sich Möbel nicht überlappen
+  // Raum an einer Stelle, mit Abstand zur Wand (für Kordeln)
+  const roomAtPoint = (x, z) => {
+    const gx = Math.round(x / CELL), gz = Math.round(z / CELL);
+    const lx = x - gx * CELL, lz = z - gz * CELL;
+    if (Math.abs(lx) > HALF - T - 0.25 || Math.abs(lz) > HALF - T - 0.25) {
+      // nahe einer Zellgrenze: nur gültig, wenn der Nachbar zum selben Raum gehört
+      const nx = gx + (Math.abs(lx) > HALF - T - 0.25 ? Math.sign(lx) : 0), nz = gz + (Math.abs(lz) > HALF - T - 0.25 ? Math.sign(lz) : 0);
+      if (owner.get(key(nx, nz)) !== owner.get(key(gx, gz))) return null;
+    }
+    const id = owner.get(key(gx, gz));
+    return id === undefined ? null : rooms[id];
+  };
   const isFree = (x, z, r) => taken.every(([a, b, q]) => Math.hypot(a - x, b - z) > r + q);
 
   function box(w, h, d, x, y, z, material, collide) {
@@ -426,9 +438,15 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
         // Absperrkordel vor großen Bildern im Bildersaal
         if (!theme && room.kind === 'room' && room.flavor === 'gallery' && w >= 1.5 && rng.chance(0.65)) {
           const half = Math.min(w / 2 + 0.6, slot.width / 2 + 0.25);
-          furnish.rope(slot, half);
           const tx = -slot.nz, tz = slot.nx, ox = slot.x + slot.nx * 1.15, oz = slot.z + slot.nz * 1.15;
-          taken.push([ox - tx * half, oz - tz * half, 0.3], [ox + tx * half, oz + tz * half, 0.3], [ox, oz, 0.3]);
+          // ganze Kordel als Punktreihe prüfen: nicht in eine andere Kordel oder Ecke hinein
+          const pts = [];
+          for (let k = -1; k <= 1.001; k += 0.25) pts.push([ox + tx * half * k, oz + tz * half * k]);
+          const inside = pts.every(([px, pz]) => roomAtPoint(px, pz) === room);
+          if (inside && pts.every(([px, pz]) => isFree(px, pz, 0.35))) {
+            furnish.rope(slot, half);
+            for (const [px, pz] of pts) taken.push([px, pz, 0.3]);
+          }
         }
       }
     }
