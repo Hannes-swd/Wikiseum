@@ -4,10 +4,14 @@
 //   POST /api/admin?a=add     {email}
 //   POST /api/admin?a=remove  {email}
 //   POST /api/admin?a=route   {lang, start, target}  -> Titel aus der Wikipedia "lang", gespeichert auf Englisch
+//   POST /api/admin?a=random  {lang}             -> neue Zufallsstrecke als Rätsel von heute
 //   POST /api/admin?a=reset                      -> wieder automatische Strecke
 import { userFromToken } from '../lib/auth.js';
 import { isAdmin, adminList, addAdmin, removeAdmin, cleanEmail, validEmail, emailsOf } from '../lib/admin.js';
 import { currentRoute, setRoute, resetRoute } from '../lib/route.js';
+import { generateRoute } from '../lib/routegen.js';
+import { today } from '../lib/daily.js';
+import { randomUUID } from 'node:crypto';
 import { canonical, translate } from '../lib/wikicheck.js';
 
 const LANGS = ['de', 'en', 'fr', 'es', 'it', 'nl'];
@@ -51,6 +55,18 @@ export default async function handler(req, res) {
         await removeAdmin(email);
       } else await addAdmin(email);
       return send(res, 200, { ok: true, admins: await adminList() });
+    }
+
+    // Neues Tagesrätsel auswürfeln (gleicher Generator wie beim Wettlauf)
+    if (a === 'random') {
+      const lang = LANGS.includes(body.lang) ? body.lang : 'en';
+      for (let i = 0; i < 3; i++) {
+        const r = await generateRoute(`admin|${randomUUID()}`, today()).catch(() => null);
+        if (!r) continue;
+        await setRoute(r.start, r.target);
+        return send(res, 200, { ok: true, route: await routeView(lang) });
+      }
+      return send(res, 503, { code: 'noRoute', error: 'Keine Strecke gefunden' });
     }
 
     if (a === 'route' || a === 'reset') {

@@ -84,6 +84,7 @@ export function createAdmin({ account, toast, onAdminChange }) {
         <p class="acc-note">${esc(t('routeAllNote', { start: r.en.start, target: r.en.target }))}</p>
         <div class="actions">
           <button type="button" class="resume ar-save">${esc(t('save'))}</button>
+          <button type="button" class="text-btn ar-random">${esc(t('routeRandom'))}</button>
           ${r.custom ? `<button type="button" class="text-btn ar-reset">${esc(t('routeReset', { start: r.auto.start, target: r.auto.target }))}</button>` : ''}
         </div>
       </div>`;
@@ -97,6 +98,15 @@ export function createAdmin({ account, toast, onAdminChange }) {
       if (!picked.start || !picked.target) { toast(t('pickSuggestion')); return; }
       try { await call('route', { lang, start: picked.start.title, target: picked.target.title }); toast(t('routeSaved')); await load(); }
       catch (e) { note(e.message, true); }
+    });
+    box.querySelector('.ar-random').addEventListener('click', async (e) => {
+      // zwei neue Artikel auswürfeln, wie beim Wettlauf mit Freunden
+      const b = e.currentTarget;
+      b.disabled = true;
+      note(t('routeRolling'));
+      try { await call('random', { lang }); toast(t('routeSaved')); await load(); }
+      catch (err) { note(err.message, true); }
+      finally { b.disabled = false; }
     });
     box.querySelector('.ar-reset')?.addEventListener('click', async () => {
       try { await call('reset', { lang }); toast(t('routeSaved')); await load(); }

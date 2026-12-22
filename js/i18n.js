@@ -640,17 +640,17 @@ for (const l of Object.keys(INTRO_T)) Object.assign(T[l], INTRO_T[l]);
 
 // Zuschauen
 const SPEC_T = {
-  de: { specPrev: 'Vorheriger', specNext: 'Nächster', watchTitle: 'Den anderen zuschauen', specWatching: 'Du schaust zu', specFollow: 'Fokus', specFree: 'Frei', specStop: 'Beenden',
+  de: { routeRandom: "Neu auswürfeln", routeRolling: "Neue Strecke wird gesucht … das dauert einen Moment.", 'err.noRoute': "Keine Strecke gefunden. Bitte noch einmal versuchen.", specPrev: 'Vorheriger', specNext: 'Nächster', watchTitle: 'Den anderen zuschauen', specWatching: 'Du schaust zu', specFollow: 'Fokus', specFree: 'Frei', specStop: 'Beenden',
     specUnknown: 'unterwegs', specDone: '{name} ist im Ziel.', specLeft: '{name} hat aufgegeben.' },
-  en: { specPrev: 'Previous', specNext: 'Next', watchTitle: 'Watch the others', specWatching: 'Watching', specFollow: 'Focus', specFree: 'Free', specStop: 'Stop',
+  en: { routeRandom: "Roll a new route", routeRolling: "Looking for a new route … this takes a moment.", 'err.noRoute': "No route found. Please try again.", specPrev: 'Previous', specNext: 'Next', watchTitle: 'Watch the others', specWatching: 'Watching', specFollow: 'Focus', specFree: 'Free', specStop: 'Stop',
     specUnknown: 'on the way', specDone: '{name} reached the goal.', specLeft: '{name} gave up.' },
-  fr: { specPrev: 'Précédent', specNext: 'Suivant', watchTitle: 'Regarder les autres', specWatching: 'Tu regardes', specFollow: 'Focus', specFree: 'Libre', specStop: 'Arrêter',
+  fr: { routeRandom: "Tirer un nouveau parcours", routeRolling: "Recherche d’un nouveau parcours … ça prend un instant.", 'err.noRoute': "Aucun parcours trouvé. Réessaie.", specPrev: 'Précédent', specNext: 'Suivant', watchTitle: 'Regarder les autres', specWatching: 'Tu regardes', specFollow: 'Focus', specFree: 'Libre', specStop: 'Arrêter',
     specUnknown: 'en route', specDone: '{name} est arrivé.', specLeft: '{name} a abandonné.' },
-  es: { specPrev: 'Anterior', specNext: 'Siguiente', watchTitle: 'Ver a los demás', specWatching: 'Estás viendo', specFollow: 'Enfoque', specFree: 'Libre', specStop: 'Terminar',
+  es: { routeRandom: "Sortear otra ruta", routeRolling: "Buscando una ruta nueva … tarda un momento.", 'err.noRoute': "No se encontró ninguna ruta. Inténtalo otra vez.", specPrev: 'Anterior', specNext: 'Siguiente', watchTitle: 'Ver a los demás', specWatching: 'Estás viendo', specFollow: 'Enfoque', specFree: 'Libre', specStop: 'Terminar',
     specUnknown: 'en camino', specDone: '{name} ha llegado a la meta.', specLeft: '{name} se ha rendido.' },
-  it: { specPrev: 'Precedente', specNext: 'Successivo', watchTitle: 'Guarda gli altri', specWatching: 'Stai guardando', specFollow: 'Focus', specFree: 'Libera', specStop: 'Esci',
+  it: { routeRandom: "Sorteggia un percorso", routeRolling: "Cerco un nuovo percorso … ci vuole un attimo.", 'err.noRoute': "Nessun percorso trovato. Riprova.", specPrev: 'Precedente', specNext: 'Successivo', watchTitle: 'Guarda gli altri', specWatching: 'Stai guardando', specFollow: 'Focus', specFree: 'Libera', specStop: 'Esci',
     specUnknown: 'in viaggio', specDone: '{name} è arrivato.', specLeft: '{name} ha abbandonato.' },
-  nl: { specPrev: 'Vorige', specNext: 'Volgende', watchTitle: 'Kijk bij de anderen', specWatching: 'Je kijkt naar', specFollow: 'Focus', specFree: 'Vrij', specStop: 'Stoppen',
+  nl: { routeRandom: "Nieuwe route loten", routeRolling: "Nieuwe route zoeken … dit duurt even.", 'err.noRoute': "Geen route gevonden. Probeer het opnieuw.", specPrev: 'Vorige', specNext: 'Volgende', watchTitle: 'Kijk bij de anderen', specWatching: 'Je kijkt naar', specFollow: 'Focus', specFree: 'Vrij', specStop: 'Stoppen',
     specUnknown: 'onderweg', specDone: '{name} is bij het doel.', specLeft: '{name} heeft opgegeven.' },
 };
 for (const l of Object.keys(SPEC_T)) Object.assign(T[l], SPEC_T[l]);
