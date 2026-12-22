@@ -185,6 +185,18 @@
       <div class="rh-stats"><span id="rh-time">0:00.0</span><span id="rh-portals">0 Portale</span></div>
       <div id="rh-opp" class="rh-opp"></div>
     </div>
+    <div id="spectate" class="hidden">
+      <span class="spec-kicker" data-i18n="specWatching">Du schaust zu</span>
+      <button type="button" id="spec-prev" class="spec-arrow hidden" aria-label="Vorheriger" data-i18n-aria="specPrev" data-i18n-title="specPrev">‹</button>
+      <strong id="spec-name"></strong>
+      <small id="spec-count"></small>
+      <button type="button" id="spec-next" class="spec-arrow hidden" aria-label="Nächster" data-i18n-aria="specNext" data-i18n-title="specNext">›</button>
+      <div class="spec-btns">
+        <button type="button" id="spec-follow" class="on" data-i18n="specFollow">Fokus</button>
+        <button type="button" id="spec-free" data-i18n="specFree">Frei</button>
+        <button type="button" id="spec-stop" data-i18n="specStop">Beenden</button>
+      </div>
+    </div>
     <button id="btn-menu" class="hidden" aria-label="Menü" data-i18n="menu" data-i18n-aria="menu">Menü</button>
     <div id="joystick" class="hidden"><div id="stick"></div></div>
   </div>
@@ -207,6 +219,10 @@
       </div>
       <div class="dir-head board-head" data-i18n="yourPath">Dein Weg</div>
       <ol id="res-path" class="res-path"></ol>
+      <div id="res-watch" class="hidden">
+        <div class="dir-head board-head" data-i18n="watchTitle">Den anderen zuschauen</div>
+        <nav class="directory" id="res-watch-list"></nav>
+      </div>
       <button type="button" id="res-stay" class="resume" data-i18n="keepExploring">Weiter erkunden</button>
       <nav class="directory pause-nav"><button type="button" id="res-menu"><span data-i18n="mainMenu">Hauptmenü</span><i>→</i></button></nav>
     </aside>

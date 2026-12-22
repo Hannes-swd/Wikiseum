@@ -637,3 +637,20 @@ const INTRO_T = {
   },
 };
 for (const l of Object.keys(INTRO_T)) Object.assign(T[l], INTRO_T[l]);
+
+// Zuschauen
+const SPEC_T = {
+  de: { specPrev: 'Vorheriger', specNext: 'Nächster', watchTitle: 'Den anderen zuschauen', specWatching: 'Du schaust zu', specFollow: 'Fokus', specFree: 'Frei', specStop: 'Beenden',
+    specUnknown: 'unterwegs', specDone: '{name} ist im Ziel.', specLeft: '{name} hat aufgegeben.' },
+  en: { specPrev: 'Previous', specNext: 'Next', watchTitle: 'Watch the others', specWatching: 'Watching', specFollow: 'Focus', specFree: 'Free', specStop: 'Stop',
+    specUnknown: 'on the way', specDone: '{name} reached the goal.', specLeft: '{name} gave up.' },
+  fr: { specPrev: 'Précédent', specNext: 'Suivant', watchTitle: 'Regarder les autres', specWatching: 'Tu regardes', specFollow: 'Focus', specFree: 'Libre', specStop: 'Arrêter',
+    specUnknown: 'en route', specDone: '{name} est arrivé.', specLeft: '{name} a abandonné.' },
+  es: { specPrev: 'Anterior', specNext: 'Siguiente', watchTitle: 'Ver a los demás', specWatching: 'Estás viendo', specFollow: 'Enfoque', specFree: 'Libre', specStop: 'Terminar',
+    specUnknown: 'en camino', specDone: '{name} ha llegado a la meta.', specLeft: '{name} se ha rendido.' },
+  it: { specPrev: 'Precedente', specNext: 'Successivo', watchTitle: 'Guarda gli altri', specWatching: 'Stai guardando', specFollow: 'Focus', specFree: 'Libera', specStop: 'Esci',
+    specUnknown: 'in viaggio', specDone: '{name} è arrivato.', specLeft: '{name} ha abbandonato.' },
+  nl: { specPrev: 'Vorige', specNext: 'Volgende', watchTitle: 'Kijk bij de anderen', specWatching: 'Je kijkt naar', specFollow: 'Focus', specFree: 'Vrij', specStop: 'Stoppen',
+    specUnknown: 'onderweg', specDone: '{name} is bij het doel.', specLeft: '{name} heeft opgegeven.' },
+};
+for (const l of Object.keys(SPEC_T)) Object.assign(T[l], SPEC_T[l]);

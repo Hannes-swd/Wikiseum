@@ -34,7 +34,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
  * @param {() => void} o.releaseMouse
  * @param {(msg: string) => void} o.toast
  */
-export function createGame({ achievements, mp, account, getLang, enter, showStart, releaseMouse, toast, isAdmin = () => false }) {
+export function createGame({ achievements, mp, account, getLang, enter, showStart, releaseMouse, toast, isAdmin = () => false, spectate = null }) {
   // Name mit Admin-Stern (als HTML)
   const who = (name, admin) => `${admin ? STAR : ''}${esc(name)}`;
   let run = null;   // laufender Lauf
@@ -257,7 +257,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
         room.route = d;
         countdownThen(() => begin({ mode: 'duo', ...d }));
       } else if (m.k === 'prog' && run?.mode === 'duo') {
-        run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, admin: !!m.ad, at: String(m.d.at || ''), portals: m.d.portals | 0 });
+        run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, admin: !!m.ad, at: String(m.d.at || ''), title: String(m.d.title || ''), portals: m.d.portals | 0 });
         renderOpp();
       } else if (m.k === 'done' && run?.mode === 'duo') {
         run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, admin: !!m.ad, done: true, ms: +m.d.ms || 0, portals: m.d.portals | 0 });
@@ -265,9 +265,25 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
       } else if (m.k === 'leave' && run?.mode === 'duo') {
         run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: m.name, admin: !!m.ad, left: true });
         renderOpp();
-      } else if (m.k === 'done' && lastResult?.mode === 'duo') {
-        lastResult.opp.set(m.id, { name: m.name, admin: !!m.ad, done: true, ms: +m.d.ms || 0, portals: m.d.portals | 0 });
+      } else if (lastResult?.mode === 'duo' && (m.k === 'done' || m.k === 'prog' || m.k === 'leave')) {
+        const o = lastResult.opp.get(m.id) || {};
+        if (m.k === 'done') lastResult.opp.set(m.id, { ...o, name: m.name, admin: !!m.ad, done: true, ms: +m.d.ms || 0, portals: m.d.portals | 0 });
+        else if (m.k === 'leave') lastResult.opp.set(m.id, { ...o, name: m.name, admin: !!m.ad, left: true });
+        else lastResult.opp.set(m.id, { ...o, name: m.name, admin: !!m.ad, at: String(m.d.at || ''), title: String(m.d.title || ''), portals: m.d.portals | 0 });
+        // Zuschauern folgen: der andere ist durch ein Portal gegangen oder fertig
+        if (spectate?.id() === m.id) {
+          if (m.k === 'prog' && m.d.title) spectate.goTo(String(m.d.title));
+          else {
+            // fertig oder weg: zum nächsten Mitläufer wechseln, sonst aufhören
+            const msg = m.k === 'done' ? t('specDone', { name: m.name }) : t('specLeft', { name: m.name });
+            const next = [...lastResult.opp.entries()].find(([id, o]) => id !== m.id && !o.done && !o.left);
+            if (next) { toast(msg); spectate.watch(next[0], next[1].name, next[1].title || ''); }
+            else spectate.stop(msg);
+          }
+        }
         renderDuoResult();
+        renderWatch();
+        spectate?.refresh();
       }
       renderLobby();
     }
@@ -393,7 +409,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     run.path.push({ title: article.displayTitle, back: !!back });
     const portals = run.steps.length;
     $('rh-portals').textContent = plural(portals);
-    if (run.mode === 'duo') mp.sendRaw({ t: 'r-msg', k: 'prog', d: { at: article.displayTitle, portals } });
+    if (run.mode === 'duo') mp.sendRaw({ t: 'r-msg', k: 'prog', d: { at: article.displayTitle, title: article.title, portals } });
     if (article.title === run.target) finish();
   }
 
@@ -423,6 +439,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     if (r.mode === 'duo') {
       mp.sendRaw({ t: 'r-msg', k: 'done', d: { ms: Math.round(ms), portals } });
       renderDuoResult();
+      renderWatch();
     }
     if (r.mode === 'daily' && r.runId && !r.offline) {
       $('res-note').textContent = t('checking');
@@ -459,10 +476,29 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     $('res-board-wrap').classList.remove('hidden');
   }
 
+  // Noch laufende Mitläufer: zuschauen statt nur warten
+  function renderWatch() {
+    const wrap = $('res-watch');
+    if (!spectate || !lastResult || lastResult.mode !== 'duo') { wrap.classList.add('hidden'); return; }
+    const list = [...lastResult.opp.entries()].filter(([, o]) => !o.done && !o.left);
+    wrap.classList.toggle('hidden', !list.length);
+    if (!list.length) return;
+    wrap.querySelector('.board-head').textContent = t('watchTitle');
+    $('res-watch-list').innerHTML = list.map(([id, o]) =>
+      `<button type="button" data-id="${esc(id)}"><span><b>${who(o.name, o.admin)}</b><small>${o.at ? esc(o.at) : t('specUnknown')} · ${plural(o.portals || 0)}</small></span><i>→</i></button>`).join('');
+    $('res-watch-list').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+      const o = lastResult.opp.get(b.dataset.id);
+      if (!o) return;
+      $('result').classList.add('hidden');
+      spectate.watch(b.dataset.id, o.name, o.title || '');
+    }));
+  }
+
   $('res-stay').addEventListener('click', () => { $('result').classList.add('hidden'); });
   $('res-menu').addEventListener('click', () => { $('result').classList.add('hidden'); showStart(); });
 
   function abort() {
+    spectate?.stop();
     if (run?.mode === 'duo') mp.sendRaw({ t: 'r-msg', k: 'leave', d: {} });
     run = null;
     clearInterval(timer);
@@ -472,6 +508,10 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
   return {
     arrive,
     abort,
+    // Mitläufer, die noch unterwegs sind (zum Wechseln beim Zuschauen)
+    watchList: () => (lastResult?.mode === 'duo'
+      ? [...lastResult.opp.entries()].filter(([, o]) => !o.done && !o.left).map(([id, o]) => ({ id, name: o.name, title: o.title || '' }))
+      : []),
     running: () => !!run,
     resultOpen: () => !$('result').classList.contains('hidden'),
     // beim Zurückkehren ins Startmenü: Ansicht passend halten

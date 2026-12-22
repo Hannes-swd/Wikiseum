@@ -393,3 +393,24 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 #lang-pick .lang-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #lang-pick button { padding: 12px 14px; border: 1px solid rgba(17,17,17,0.14); border-radius: 12px; background: #fff; color: #111; font: 600 15px var(--font); text-align: left; cursor: var(--cur-ring, pointer); }
 #lang-pick button:hover, #lang-pick button.on { background: #111; color: #fff; border-color: #111; }
+
+
+/* Zuschauen */
+#spectate { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 12; display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 16px; border-radius: 999px; background: rgba(17,17,17,0.82); backdrop-filter: blur(8px); color: #fff; font-size: 13px; }
+#spectate .spec-kicker { color: #a9a8a4; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+#spectate strong { font-weight: 700; }
+#spectate .spec-btns { display: flex; gap: 6px; }
+#spectate button { border: 0; border-radius: 999px; padding: 6px 12px; background: rgba(255,255,255,0.14); color: #fff; font: 600 12px var(--font); cursor: pointer; }
+#spectate button.on { background: #fff; color: #111; }
+#spectate #spec-stop { background: transparent; color: #c9c8c4; }
+#spectate #spec-stop:hover { color: #fff; }
+#res-watch .directory button small { color: #55555b; }
+
+#spectate .spec-arrow { padding: 4px 10px; font-size: 16px; line-height: 1; background: rgba(255,255,255,0.14); }
+#spectate #spec-count { color: #a9a8a4; font-size: 11px; font-weight: 600; }
+#spectate .hidden { display: none; }
+@media (max-width: 860px) {
+  /* schmale Fenster: Leiste nach unten, damit sie nicht unter der Karte klebt */
+  #spectate { top: auto; bottom: 16px; gap: 8px; padding: 6px 8px 6px 12px; }
+  #spectate .spec-kicker { display: none; }
+}

@@ -196,6 +196,54 @@ onLangChange((lang) => {
 });
 
 // Spielmodi (Wettlauf, Tages-Speedrun)
+// ---------- Zuschauen: einem anderen Läufer folgen ----------
+const spectate = { id: null, name: '', mode: 'follow', dist: 4.6, list: () => [] };
+function spectateBar() {
+  const on = !!spectate.id;
+  $('spectate').classList.toggle('hidden', !on || state.attract);
+  if (!on) return;
+  $('spec-name').textContent = spectate.name;
+  $('spec-follow').classList.toggle('on', spectate.mode === 'follow');
+  $('spec-free').classList.toggle('on', spectate.mode === 'free');
+  // Mehrere Mitläufer: zwischen ihnen wechseln
+  const list = spectate.list();
+  const i = list.findIndex((e) => e.id === spectate.id);
+  const many = list.length > 1;
+  $('spec-prev').classList.toggle('hidden', !many);
+  $('spec-next').classList.toggle('hidden', !many);
+  $('spec-count').textContent = many ? `${i + 1}/${list.length}` : '';
+}
+function spectateSwitch(step) {
+  const list = spectate.list();
+  if (list.length < 2) return;
+  const i = list.findIndex((e) => e.id === spectate.id);
+  const n = list[((i < 0 ? 0 : i) + step + list.length) % list.length];
+  if (n && n.id !== spectate.id) spectate.watchNext(n);
+}
+function spectateStop(msg) {
+  if (!spectate.id) return;
+  spectate.id = null;
+  spectateBar();
+  if (msg) toast(msg);
+}
+$('spec-follow').addEventListener('click', () => { spectate.mode = 'follow'; spectateBar(); if (!isTouch) canvas.requestPointerLock(); });
+$('spec-free').addEventListener('click', () => { spectate.mode = 'free'; spectateBar(); if (!isTouch) canvas.requestPointerLock(); });
+$('spec-stop').addEventListener('click', () => spectateStop());
+$('spec-prev').addEventListener('click', () => spectateSwitch(-1));
+$('spec-next').addEventListener('click', () => spectateSwitch(1));
+
+async function watchPeer(id, name, title) {
+  spectate.id = id; spectate.name = name; spectate.mode = 'follow';
+  spectateBar();
+  // direkt weiterschauen statt Pausenmenü
+  state.skipPause = true;
+  updateLockUi();
+  if (!isTouch) { try { const pl = canvas.requestPointerLock(); if (pl?.catch) pl.catch(() => {}); } catch { /* ohne Klick nicht erlaubt */ } }
+  if (title && state.article?.title !== title) await travel(title, { push: false });
+  const p = mp.peers.get(id);
+  if (p) { state.yaw = p.ty; state.pitch = -0.1; }
+  spectateBar();
+}
 const game = createGame({
   achievements,
   isAdmin: () => isAdmin,
@@ -206,7 +254,19 @@ const game = createGame({
   showStart: () => showStart(),
   releaseMouse: () => document.exitPointerLock?.(),
   toast: (m) => toast(m),
+  spectate: {
+    watch: watchPeer,
+    goTo(title) { if (spectate.id && title && state.article?.title !== title) travel(title, { push: false }); },
+    stop: (msg) => spectateStop(msg),
+    refresh: () => spectateBar(),
+    active: () => !!spectate.id,
+    id: () => spectate.id,
+  },
 });
+
+// Mitläufer, zwischen denen beim Zuschauen gewechselt werden kann
+spectate.list = () => { try { return game.watchList(); } catch { return []; } };
+spectate.watchNext = (e) => watchPeer(e.id, e.name, e.title);
 
 function enterMuseum(title, lang) {
   if (lang) state.lang = lang; else readOptions();
@@ -330,6 +390,7 @@ async function travel(title, opts = {}) {
     mp.setWing(`${state.lang}|${article.title}`);
     endWarp(color ? null : '#f4f3f0');
     hideIntro();
+    spectateBar();
     $('start').classList.add('hidden');
     $('hud').classList.remove('hidden');
     $('where-article').textContent = article.displayTitle;
@@ -658,8 +719,11 @@ function frame(now) {
     state.pitch = 0.06;
     state.vx = state.vz = 0;
   }
+  // Zuschauen im Fokus-Modus: nicht selbst laufen, die Kamera kreist um den anderen
+  const watched = spectate.id ? mp.peers.get(spectate.id) : null;
+  const following = !!spectate.id && spectate.mode === 'follow';
   let fwd = 0, side = 0;
-  if (!modal) {
+  if (!modal && !following) {
     if (k.KeyW || k.ArrowUp) fwd += 1;
     if (k.KeyS || k.ArrowDown) fwd -= 1;
     if (k.KeyD) side += 1;
@@ -694,6 +758,18 @@ function frame(now) {
   const bobAmp = Math.min(1, speedNow / 4.4) * 0.035;
   camera.position.set(state.x, EYE + state.h + (state.h ? 0 : Math.sin(bob) * bobAmp), state.z);
   camera.rotation.set(state.pitch, state.yaw, Math.sin(bob * 0.5) * bobAmp * 0.15);
+  if (following && watched) {
+    // Kamera schaut aus einigen Metern auf den anderen; die Maus dreht sich um ihn herum
+    const tx = watched.group.position.x, tz = watched.group.position.z, ty = watched.group.position.y + 1.45;
+    const cp = Math.cos(state.pitch), sp = Math.sin(state.pitch);
+    let d = spectate.dist;
+    // nicht durch Wände: notfalls näher heran
+    for (; d > 1.3; d -= 0.4) {
+      if (state.world.roomAt(tx + Math.sin(state.yaw) * d * cp, tz + Math.cos(state.yaw) * d * cp)) break;
+    }
+    camera.position.set(tx + Math.sin(state.yaw) * d * cp, Math.max(0.4, ty - sp * d), tz + Math.cos(state.yaw) * d * cp);
+    camera.rotation.set(state.pitch, state.yaw, 0);
+  }
 
   // Durch ein Portal laufen
   // Nur wenn man vorwärts geht und das Portal ansieht – nie rückwärts oder seitlich hinein.
@@ -714,7 +790,7 @@ function frame(now) {
   }
 
   // Hover
-  const hit = !modal && (state.locked || isTouch) ? pick() : null;
+  const hit = !modal && !following && (state.locked || isTouch) ? pick() : null;
   if (hit !== state.hover) {
     state.hover = hit;
     const ex = hit?.userData.exhibit;
