@@ -49,7 +49,8 @@ export function createRadio({ onChange } = {}) {
     else el.pause();
     onChange?.(info());
   }
-  const info = () => ({ on, station, volume, playing: !el.paused, index: STATIONS.indexOf(station), track: el.src ? decodeURIComponent(el.src.split('/').pop()) : '' });
+  // active = läuft gerade wirklich (an UND der Besucher hat schon geklickt bzw. ein Museum betreten)
+  const info = () => ({ on, active: on && started, station, volume, playing: !el.paused, index: STATIONS.indexOf(station), track: el.src ? decodeURIComponent(el.src.split('/').pop()) : '' });
 
   return {
     info,
@@ -74,7 +75,8 @@ export function createRadio({ onChange } = {}) {
       this.setStation(STATIONS[(i + step + STATIONS.length) % STATIONS.length].id);
     },
     setOn(v) { if (v) started = true; on = !!v; write(KEY_ON, on ? '1' : '0'); apply(); },
-    toggle() { this.setOn(!on); },
+    // Knopf: läuft gerade etwas? Dann Pause, sonst los.
+    toggle() { this.setOn(!(on && started)); },
     setVolume(v) { volume = Math.min(1, Math.max(0, v)); el.volume = volume; write(KEY_VOL, String(volume)); onChange?.(info()); },
     // Beim Lesen oder im Menü etwas leiser
     duck(q) { el.volume = volume * (q ? 0.45 : 1); },

@@ -754,3 +754,16 @@ const RADIO2_T = {
   nl: { radioQuieter: "Zachter", radioLouder: "Harder", radioPause: "Pauze", radioPrev: "Vorige zender", radioNext: "Volgende zender" },
 };
 for (const l of Object.keys(RADIO2_T)) Object.assign(T[l], RADIO2_T[l]);
+
+const RADIO3_T = {
+  de: { radioPlays: "läuft", radioPaused: "Pause", radioCollapse: "Einklappen" },
+  en: { radioPlays: "playing", radioPaused: "paused", radioCollapse: "Collapse" },
+  fr: { radioPlays: "en cours", radioPaused: "en pause", radioCollapse: "Replier" },
+  es: { radioPlays: "sonando", radioPaused: "en pausa", radioCollapse: "Plegar" },
+  it: { radioPlays: "in riproduzione", radioPaused: "in pausa", radioCollapse: "Richiudi" },
+  nl: { radioPlays: "speelt", radioPaused: "gepauzeerd", radioCollapse: "Inklappen" },
+};
+for (const l of Object.keys(RADIO3_T)) Object.assign(T[l], RADIO3_T[l]);
+
+const RADIO4_T = {"de":{"radioExpand":"Radio öffnen"},"en":{"radioExpand":"Open radio"},"fr":{"radioExpand":"Ouvrir la radio"},"es":{"radioExpand":"Abrir la radio"},"it":{"radioExpand":"Apri la radio"},"nl":{"radioExpand":"Radio openen"}};
+for (const l of Object.keys(RADIO4_T)) Object.assign(T[l], RADIO4_T[l]);

@@ -150,37 +150,51 @@ function renderAccount() {
 
 // ---------- Museumsradio ----------
 const radio = createRadio({ onChange: (i) => renderRadio(i) });
+// eine Sender-Kachel als buntes App-Symbol
+function tile(s, k) {
+  const g = 'g' + s.id + k;
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="1">'
+    + '<stop offset="0" stop-color="' + s.c1 + '"/><stop offset="1" stop-color="' + s.c2 + '"/></linearGradient></defs>'
+    + '<rect width="24" height="24" rx="6.4" fill="url(#' + g + ')"/>'
+    + '<path d="M0 6.4A6.4 6.4 0 0 1 6.4 0h11.2A6.4 6.4 0 0 1 24 6.4V11C19 14 5 14 0 10.2z" fill="#fff" opacity=".14"/>' + s.mark + '</svg>';
+}
 function renderRadio(info) {
   const st = radio.stations, n = st.length, i = info.index;
   for (const box of document.querySelectorAll('.radio')) {
-    box.classList.toggle('off', !info.on);
+    box.classList.toggle('off', !info.active);
     box.style.setProperty('--rd', info.station.color);
     // Senderskala: links und rechts die Nachbarn, in der Mitte der laufende
     const strip = box.querySelector('.rd-strip');
     strip.innerHTML = [-2, -1, 0, 1, 2].map((d) => {
       const s = st[(i + d + n * 2) % n];
-      const g = 'g' + s.id + d;
-      return '<button type="button" class="rd-st' + (d === 0 ? ' cur' : '') + '" data-st="' + s.id + '" title="' + s.name
-        + '"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="1">'
-        + '<stop offset="0" stop-color="' + s.c1 + '"/><stop offset="1" stop-color="' + s.c2 + '"/></linearGradient></defs>'
-        + '<rect width="24" height="24" rx="6.4" fill="url(#' + g + ')"/>'
-        + '<path d="M0 6.4A6.4 6.4 0 0 1 6.4 0h11.2A6.4 6.4 0 0 1 24 6.4V11C19 14 5 14 0 10.2z" fill="#fff" opacity=".14"/>'
-        + s.mark + '</svg></button>';
+      return '<button type="button" class="rd-st' + (d === 0 ? ' cur' : '') + '" data-st="' + s.id + '" title="' + s.name + '">' + tile(s, d) + '</button>';
     }).join('');
     for (const b of strip.querySelectorAll('button')) b.addEventListener('click', () => radio.setStation(b.dataset.st));
+    box.querySelector('.rd-mini').innerHTML = tile(info.station, 'm');
+    box.querySelector('.rd-bar-text b').textContent = info.station.name;
+    box.querySelector('.rd-bar-text small').textContent = info.active ? tr('radioPlays') : tr('radioPaused');
     box.querySelector('.rd-name b').textContent = info.station.name;
     box.querySelector('.rd-name small').textContent = tr('radio.' + info.station.id);
     box.querySelector('.rd-vol i').style.width = Math.round(info.volume * 100) + '%';
-    const play = box.querySelector('.rd-play');
-    play.classList.toggle('paused', !info.on);
-    play.title = info.on ? tr('radioPause') : tr('radioOn');
+    for (const play of box.querySelectorAll('.rd-play')) {
+      play.classList.toggle('paused', !info.active);
+      play.title = info.active ? tr('radioPause') : tr('radioOn');
+    }
   }
 }
+const RADIO_OPEN = 'wikiseum:radioopen';
+function setRadioOpen(open) {
+  for (const b of document.querySelectorAll('.radio')) b.classList.toggle('collapsed', !open);
+  try { localStorage.setItem(RADIO_OPEN, open ? '1' : '0'); } catch { /* abgelehnt */ }
+}
+try { if (localStorage.getItem(RADIO_OPEN) === '1') setRadioOpen(true); } catch { /* abgelehnt */ }
 for (const box of document.querySelectorAll('.radio')) {
+  for (const b of box.querySelectorAll('.rd-open')) b.addEventListener('click', () => setRadioOpen(true));
+  box.querySelector('.rd-close').addEventListener('click', () => setRadioOpen(false));
   box.querySelector('.rd-prev').addEventListener('click', () => radio.turn(-1));
   box.querySelector('.rd-next').addEventListener('click', () => radio.turn(1));
-  box.querySelector('.rd-play').addEventListener('click', () => radio.toggle());
-  box.querySelector('.rd-skip').addEventListener('click', () => radio.next());
+  for (const b of box.querySelectorAll('.rd-play')) b.addEventListener('click', () => radio.toggle());
+  for (const b of box.querySelectorAll('.rd-skip')) b.addEventListener('click', () => radio.next());
   box.querySelector('.rd-quiet').addEventListener('click', () => radio.setVolume(radio.info().volume - 0.1));
   box.querySelector('.rd-loud').addEventListener('click', () => radio.setVolume(radio.info().volume + 0.1));
   // Lautstärke: ziehen und dabei live sehen, wie weit der Regler steht
