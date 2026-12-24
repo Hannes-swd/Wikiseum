@@ -107,7 +107,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     const g = new THREE.BoxGeometry(w, h, d);
     g.translate(x, y, z);
     addGeo(material, g);
-    if (collide) colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+    if (collide) colliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2, top: y + h / 2 });
   }
 
   // Lazy Canvas-Texturen: nur in der Nähe erzeugen, weit weg wieder freigeben
@@ -326,6 +326,27 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     place(g, slot, 0, 0);
   }
 
+  // Zu viele Exponate für einen Raum? Die Portale wandern in Räume mit freien Wänden,
+  // statt wie früher einfach wegzufallen.
+  {
+    const capOf = (r) => r.slots.length - (r.kind === 'hall' ? 1 : 0);
+    const spill = [];
+    for (const r of rooms) {
+      if (!r.exhibits) continue;
+      let over = r.exhibits.length - capOf(r);
+      while (over-- > 0) {
+        const li = r.exhibits.map((e) => e.type).lastIndexOf('link');
+        if (li < 0) break;
+        spill.push(r.exhibits.splice(li, 1)[0]);
+      }
+    }
+    for (const r of rooms) {
+      if (!spill.length) break;
+      const free = capOf(r) - (r.exhibits?.length || 0);
+      if (free > 0) r.exhibits = (r.exhibits || []).concat(spill.splice(0, free));
+    }
+  }
+
   for (const room of rooms) {
     if (!room.cells.length) continue;
     const cx = room.cells.reduce((s, c) => s + c[0], 0) / room.cells.length * CELL;
@@ -517,9 +538,10 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
           const along = rng.chance(0.5);
           const b = cloneModel('bench');
           if (b) { b.position.set(x, 0, z); b.rotation.y = along ? 0 : Math.PI / 2; group.add(b); }
+          // Bank: 0,45 m hoch, man kann darüber springen und darauf stehen
           colliders.push(along
-            ? { minX: x - 1.15, maxX: x + 1.15, minZ: z - 0.3, maxZ: z + 0.3 }
-            : { minX: x - 0.3, maxX: x + 0.3, minZ: z - 1.15, maxZ: z + 1.15 });
+            ? { minX: x - 1.15, maxX: x + 1.15, minZ: z - 0.3, maxZ: z + 0.3, top: 0.45 }
+            : { minX: x - 0.3, maxX: x + 0.3, minZ: z - 1.15, maxZ: z + 1.15, top: 0.45 });
           taken.push([x, z, 1.2]);
         }
       });

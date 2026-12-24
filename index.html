@@ -144,6 +144,23 @@
       </div>
 
       <div class="start-foot">
+          <div class="radio" id="radio-start">
+            <div class="rd-dial">
+              <button type="button" class="rd-arrow rd-prev" data-i18n-aria="radioPrev" aria-label="Sender zurück"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <div class="rd-strip"></div>
+              <button type="button" class="rd-arrow rd-next" data-i18n-aria="radioNext" aria-label="Sender vor"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            </div>
+            <div class="rd-name"><b></b><small></small></div>
+            <div class="rd-ctl">
+              <button type="button" class="rd-btn rd-play" data-i18n-title="radioPause" title="Pause"><svg class="ic-pause" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M9 5v14M15 5v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="ic-play" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></svg></button>
+              <button type="button" class="rd-btn rd-skip" data-i18n-title="radioSkip" title="Nächstes Stück"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M6 5.5v13L15 12z" fill="currentColor"/><path d="M18 5.5v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+            </div>
+            <div class="rd-volume">
+              <button type="button" class="rd-btn rd-small rd-quiet" data-i18n-title="radioQuieter" title="Leiser"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9.5h3L11 6v12l-4-3.5H4z M15 12h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+              <button type="button" class="rd-vol" data-i18n-aria="radioVolume" aria-label="Lautstärke"><i></i></button>
+              <button type="button" class="rd-btn rd-small rd-loud" data-i18n-title="radioLouder" title="Lauter"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9.5h3L11 6v12l-4-3.5H4z M15 12h5 M17.5 9.5v5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+            </div>
+          </div>
         <div class="settings">
           <label><span data-i18n="language">Sprache</span>
             <select id="lang">
@@ -182,6 +199,7 @@
     <div id="race-hud" class="hidden">
       <div class="rh-label" data-i18n="target">Ziel</div>
       <div id="rh-target" class="rh-target"></div>
+      <div class="rh-here"><span class="rh-label" data-i18n="youAreHere">Du bist hier</span><span id="rh-at"></span></div>
       <div class="rh-stats"><span id="rh-time">0:00.0</span><span id="rh-portals">0 Portale</span></div>
       <div id="rh-opp" class="rh-opp"></div>
     </div>
@@ -196,6 +214,7 @@
         <button type="button" id="spec-free" data-i18n="specFree">Frei</button>
         <button type="button" id="spec-stop" data-i18n="specStop">Beenden</button>
       </div>
+      <small id="spec-keys" data-i18n="specKeys">← → wechseln · F Kamera · X beenden</small>
     </div>
     <button id="btn-menu" class="hidden" aria-label="Menü" data-i18n="menu" data-i18n-aria="menu">Menü</button>
     <div id="joystick" class="hidden"><div id="stick"></div></div>
@@ -242,6 +261,23 @@
         <button id="btn-wiki"><span data-i18n="articleOnWiki">Artikel auf Wikipedia</span><i>↗</i></button>
         <button id="btn-mainmenu"><span data-i18n="mainMenu">Hauptmenü</span><i>→</i></button>
       </nav>
+      <div class="radio" id="radio-pause">
+        <div class="rd-dial">
+          <button type="button" class="rd-arrow rd-prev" data-i18n-aria="radioPrev" aria-label="Sender zurück"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="rd-strip"></div>
+          <button type="button" class="rd-arrow rd-next" data-i18n-aria="radioNext" aria-label="Sender vor"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div class="rd-name"><b></b><small></small></div>
+            <div class="rd-ctl">
+              <button type="button" class="rd-btn rd-play" data-i18n-title="radioPause" title="Pause"><svg class="ic-pause" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M9 5v14M15 5v14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><svg class="ic-play" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></svg></button>
+              <button type="button" class="rd-btn rd-skip" data-i18n-title="radioSkip" title="Nächstes Stück"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M6 5.5v13L15 12z" fill="currentColor"/><path d="M18 5.5v13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+            </div>
+            <div class="rd-volume">
+              <button type="button" class="rd-btn rd-small rd-quiet" data-i18n-title="radioQuieter" title="Leiser"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9.5h3L11 6v12l-4-3.5H4z M15 12h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+              <button type="button" class="rd-vol" data-i18n-aria="radioVolume" aria-label="Lautstärke"><i></i></button>
+              <button type="button" class="rd-btn rd-small rd-loud" data-i18n-title="radioLouder" title="Lauter"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9.5h3L11 6v12l-4-3.5H4z M15 12h5 M17.5 9.5v5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+            </div>
+      </div>
       <dl class="keys">
         <dt>WASD</dt><dd data-i18n="kWalk">gehen</dd>
         <dt>Shift</dt><dd data-i18n="kRun">rennen</dd>
@@ -250,6 +286,7 @@
         <dt>1–6</dt><dd data-i18n="kEmotes">winken, Daumen, tanzen, springen, nicken, Kopf schütteln</dd>
         <dt>M</dt><dd data-i18n="floorplan">Grundriss</dd>
         <dt>T</dt><dd data-i18n="kChat">Chat</dd>
+        <dt>R</dt><dd data-i18n="kRadio">Sender wechseln</dd>
         <dt>Esc</dt><dd data-i18n="kMenu">dieses Menü</dd>
       </dl>
     </aside>

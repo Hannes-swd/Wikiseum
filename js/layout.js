@@ -6,8 +6,8 @@ import { makeRng } from './rng.js';
 export const CELL = 12; // Kantenlänge einer Rasterzelle in Metern
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-const MAX_LINKS_TOTAL = 160;
-const LINKS_PER_GALLERY = 14;
+const MAX_LINKS_TOTAL = 2500;
+const LINKS_PER_GALLERY = 16;
 
 function chunkText(paragraphs, maxLen = 650) {
   const chunks = [];

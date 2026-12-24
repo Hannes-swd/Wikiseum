@@ -17,6 +17,7 @@ import { createMultiplayer } from './multiplayer.js';
 import { initAccount } from './account.js';
 import { createGame } from './game.js';
 import { createAdmin } from './admin.js';
+import { createRadio } from './radio.js';
 import { createAchievements } from './achievements.js';
 import { t as tr, getLang as uiLang, setLang as setUiLang, applyStatic, onLangChange, LANGS } from './i18n.js';
 
@@ -147,7 +148,58 @@ function renderAccount() {
   }).catch((e) => console.warn('Anmeldung nicht verfügbar', e));
 }
 
+// ---------- Museumsradio ----------
+const radio = createRadio({ onChange: (i) => renderRadio(i) });
+function renderRadio(info) {
+  const st = radio.stations, n = st.length, i = info.index;
+  for (const box of document.querySelectorAll('.radio')) {
+    box.classList.toggle('off', !info.on);
+    box.style.setProperty('--rd', info.station.color);
+    // Senderskala: links und rechts die Nachbarn, in der Mitte der laufende
+    const strip = box.querySelector('.rd-strip');
+    strip.innerHTML = [-2, -1, 0, 1, 2].map((d) => {
+      const s = st[(i + d + n * 2) % n];
+      const g = 'g' + s.id + d;
+      return '<button type="button" class="rd-st' + (d === 0 ? ' cur' : '') + '" data-st="' + s.id + '" title="' + s.name
+        + '"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="1">'
+        + '<stop offset="0" stop-color="' + s.c1 + '"/><stop offset="1" stop-color="' + s.c2 + '"/></linearGradient></defs>'
+        + '<rect width="24" height="24" rx="6.4" fill="url(#' + g + ')"/>'
+        + '<path d="M0 6.4A6.4 6.4 0 0 1 6.4 0h11.2A6.4 6.4 0 0 1 24 6.4V11C19 14 5 14 0 10.2z" fill="#fff" opacity=".14"/>'
+        + s.mark + '</svg></button>';
+    }).join('');
+    for (const b of strip.querySelectorAll('button')) b.addEventListener('click', () => radio.setStation(b.dataset.st));
+    box.querySelector('.rd-name b').textContent = info.station.name;
+    box.querySelector('.rd-name small').textContent = tr('radio.' + info.station.id);
+    box.querySelector('.rd-vol i').style.width = Math.round(info.volume * 100) + '%';
+    const play = box.querySelector('.rd-play');
+    play.classList.toggle('paused', !info.on);
+    play.title = info.on ? tr('radioPause') : tr('radioOn');
+  }
+}
+for (const box of document.querySelectorAll('.radio')) {
+  box.querySelector('.rd-prev').addEventListener('click', () => radio.turn(-1));
+  box.querySelector('.rd-next').addEventListener('click', () => radio.turn(1));
+  box.querySelector('.rd-play').addEventListener('click', () => radio.toggle());
+  box.querySelector('.rd-skip').addEventListener('click', () => radio.next());
+  box.querySelector('.rd-quiet').addEventListener('click', () => radio.setVolume(radio.info().volume - 0.1));
+  box.querySelector('.rd-loud').addEventListener('click', () => radio.setVolume(radio.info().volume + 0.1));
+  // Lautstärke: ziehen und dabei live sehen, wie weit der Regler steht
+  const vol = box.querySelector('.rd-vol');
+  const setVolFrom = (e) => { const r = vol.getBoundingClientRect(); radio.setVolume((e.clientX - r.left) / r.width); };
+  let volDrag = false;
+  vol.addEventListener('pointerdown', (e) => { volDrag = true; setVolFrom(e); e.preventDefault(); });
+  window.addEventListener('pointermove', (e) => { if (volDrag) setVolFrom(e); });
+  window.addEventListener('pointerup', () => { volDrag = false; });
+  window.addEventListener('pointercancel', () => { volDrag = false; });
+  // Mausrad über dem Player dreht die Senderskala
+  box.addEventListener('wheel', (e) => { e.preventDefault(); radio.turn(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+}
+renderRadio(radio.info());
+onLangChange(() => renderRadio(radio.info()));
+
 function readOptions() {
+
+
   state.lang = $('lang').value;
 }
 
@@ -390,6 +442,7 @@ async function travel(title, opts = {}) {
     mp.setWing(`${state.lang}|${article.title}`);
     endWarp(color ? null : '#f4f3f0');
     hideIntro();
+    radio.start();
     spectateBar();
     $('start').classList.add('hidden');
     $('hud').classList.remove('hidden');
@@ -495,8 +548,21 @@ document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   state.keys[e.code] = true;
   if (e.code === 'KeyT' && state.world && !state.attract && state.locked) { e.preventDefault(); openChat(); return; }
+  // Zuschauen: mit Tasten bedienen, die Maus ist ja im Bild gefangen
+  if (spectate.id && !state.busy) {
+    if (e.code === 'ArrowLeft') { e.preventDefault(); spectateSwitch(-1); return; }
+    if (e.code === 'ArrowRight') { e.preventDefault(); spectateSwitch(1); return; }
+    if (e.code === 'KeyF') { spectate.mode = spectate.mode === 'follow' ? 'free' : 'follow'; spectateBar(); return; }
+    if (e.code === 'KeyX') { spectateStop(); return; }
+  }
+  if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey && state.world && !state.attract) {
+    const st = radio.stations;
+    const i = st.findIndex((s) => s.id === radio.info().station.id);
+    radio.setStation(st[(i + 1) % st.length].id);
+    toast(tr('radioNow', { name: radio.info().station.name }));
+  }
   if (e.code === 'KeyM' && state.world) toggleBigMap();
-  if (e.code === 'Space' && state.world && !state.attract && !state.busy && state.h === 0
+  if (e.code === 'Space' && state.world && !state.attract && !state.busy && state.h <= (state.ground || 0) + 0.02
       && $('detail').classList.contains('hidden') && $('bigmap').classList.contains('hidden')) {
     e.preventDefault();
     state.vy = 4.8;
@@ -665,10 +731,22 @@ function toast(msg, kind) {
 }
 
 // ---------- Bewegung & Kollision ----------
+// Höhe des Bodens an dieser Stelle: 0 oder die Oberkante eines Möbels, auf dem man steht
+function groundAt(x, z, h) {
+  let g = 0;
+  for (const b of state.world.colliders) {
+    if (b.top === undefined || b.top > h + 0.02 || b.top <= g) continue;
+    if (x < b.minX - RADIUS || x > b.maxX + RADIUS || z < b.minZ - RADIUS || z > b.maxZ + RADIUS) continue;
+    g = b.top;
+  }
+  return g;
+}
+
 function collide() {
   const cs = state.world.colliders;
   for (let iter = 0; iter < 2; iter++) {
     for (const b of cs) {
+      if (b.top !== undefined && state.h >= b.top - 0.02) continue; // hoch genug: darüber hinweg
       const cx = Math.max(b.minX, Math.min(state.x, b.maxX));
       const cz = Math.max(b.minZ, Math.min(state.z, b.maxZ));
       const dx = state.x - cx, dz = state.z - cz;
@@ -744,11 +822,13 @@ function frame(now) {
   state.vz = (state.vz || 0) + (tvz - (state.vz || 0)) * acc;
   const speedNow = Math.hypot(state.vx, state.vz);
   // Springen: einfache Schwerkraft
-  if (state.h > 0 || state.vy > 0) {
+  const ground = state.world ? groundAt(state.x, state.z, state.h) : 0;
+  state.ground = ground;
+  if (state.h > ground || state.vy > 0) {
     state.vy -= 14 * dt;
     state.h += state.vy * dt;
-    if (state.h <= 0) { state.h = 0; state.vy = 0; bob += 1.2; }
-  }
+    if (state.h <= ground) { state.h = ground; state.vy = 0; bob += 1.2; }
+  } else if (state.h < ground) state.h = ground;
   if (speedNow > 0.01 || mp.peers.size) {
     state.x += state.vx * dt;
     state.z += state.vz * dt;
@@ -1101,7 +1181,7 @@ mini.style.pointerEvents = 'auto';
 mini.addEventListener('click', () => state.world && openBigMap());
 
 // Zum Debuggen in der Konsole
-window.__wikiseum = { state, camera, renderer, travel, interact, goBack, pick, mp };
+window.__wikiseum = { state, camera, renderer, travel, interact, goBack, pick, mp, radio };
 
 // ---------- Start ----------
 // Hintergrund des Startmenüs: wechselt alle paar Sekunden zu einem anderen Flügel

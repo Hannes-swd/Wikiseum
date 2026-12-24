@@ -640,17 +640,117 @@ for (const l of Object.keys(INTRO_T)) Object.assign(T[l], INTRO_T[l]);
 
 // Zuschauen
 const SPEC_T = {
-  de: { routeRandom: "Neu auswürfeln", routeRolling: "Neue Strecke wird gesucht … das dauert einen Moment.", 'err.noRoute': "Keine Strecke gefunden. Bitte noch einmal versuchen.", specPrev: 'Vorheriger', specNext: 'Nächster', watchTitle: 'Den anderen zuschauen', specWatching: 'Du schaust zu', specFollow: 'Fokus', specFree: 'Frei', specStop: 'Beenden',
+  de: { youAreHere: "Du bist hier", specKeys: "← → wechseln · F Kamera · X beenden", routeRandom: "Neu auswürfeln", routeRolling: "Neue Strecke wird gesucht … das dauert einen Moment.", 'err.noRoute': "Keine Strecke gefunden. Bitte noch einmal versuchen.", specPrev: 'Vorheriger', specNext: 'Nächster', watchTitle: 'Den anderen zuschauen', specWatching: 'Du schaust zu', specFollow: 'Fokus', specFree: 'Frei', specStop: 'Beenden',
     specUnknown: 'unterwegs', specDone: '{name} ist im Ziel.', specLeft: '{name} hat aufgegeben.' },
-  en: { routeRandom: "Roll a new route", routeRolling: "Looking for a new route … this takes a moment.", 'err.noRoute': "No route found. Please try again.", specPrev: 'Previous', specNext: 'Next', watchTitle: 'Watch the others', specWatching: 'Watching', specFollow: 'Focus', specFree: 'Free', specStop: 'Stop',
+  en: { youAreHere: "You are here", specKeys: "← → switch · F camera · X stop", routeRandom: "Roll a new route", routeRolling: "Looking for a new route … this takes a moment.", 'err.noRoute': "No route found. Please try again.", specPrev: 'Previous', specNext: 'Next', watchTitle: 'Watch the others', specWatching: 'Watching', specFollow: 'Focus', specFree: 'Free', specStop: 'Stop',
     specUnknown: 'on the way', specDone: '{name} reached the goal.', specLeft: '{name} gave up.' },
-  fr: { routeRandom: "Tirer un nouveau parcours", routeRolling: "Recherche d’un nouveau parcours … ça prend un instant.", 'err.noRoute': "Aucun parcours trouvé. Réessaie.", specPrev: 'Précédent', specNext: 'Suivant', watchTitle: 'Regarder les autres', specWatching: 'Tu regardes', specFollow: 'Focus', specFree: 'Libre', specStop: 'Arrêter',
+  fr: { youAreHere: "Tu es ici", specKeys: "← → changer · F caméra · X arrêter", routeRandom: "Tirer un nouveau parcours", routeRolling: "Recherche d’un nouveau parcours … ça prend un instant.", 'err.noRoute': "Aucun parcours trouvé. Réessaie.", specPrev: 'Précédent', specNext: 'Suivant', watchTitle: 'Regarder les autres', specWatching: 'Tu regardes', specFollow: 'Focus', specFree: 'Libre', specStop: 'Arrêter',
     specUnknown: 'en route', specDone: '{name} est arrivé.', specLeft: '{name} a abandonné.' },
-  es: { routeRandom: "Sortear otra ruta", routeRolling: "Buscando una ruta nueva … tarda un momento.", 'err.noRoute': "No se encontró ninguna ruta. Inténtalo otra vez.", specPrev: 'Anterior', specNext: 'Siguiente', watchTitle: 'Ver a los demás', specWatching: 'Estás viendo', specFollow: 'Enfoque', specFree: 'Libre', specStop: 'Terminar',
+  es: { youAreHere: "Estás aquí", specKeys: "← → cambiar · F cámara · X salir", routeRandom: "Sortear otra ruta", routeRolling: "Buscando una ruta nueva … tarda un momento.", 'err.noRoute': "No se encontró ninguna ruta. Inténtalo otra vez.", specPrev: 'Anterior', specNext: 'Siguiente', watchTitle: 'Ver a los demás', specWatching: 'Estás viendo', specFollow: 'Enfoque', specFree: 'Libre', specStop: 'Terminar',
     specUnknown: 'en camino', specDone: '{name} ha llegado a la meta.', specLeft: '{name} se ha rendido.' },
-  it: { routeRandom: "Sorteggia un percorso", routeRolling: "Cerco un nuovo percorso … ci vuole un attimo.", 'err.noRoute': "Nessun percorso trovato. Riprova.", specPrev: 'Precedente', specNext: 'Successivo', watchTitle: 'Guarda gli altri', specWatching: 'Stai guardando', specFollow: 'Focus', specFree: 'Libera', specStop: 'Esci',
+  it: { youAreHere: "Sei qui", specKeys: "← → cambia · F camera · X esci", routeRandom: "Sorteggia un percorso", routeRolling: "Cerco un nuovo percorso … ci vuole un attimo.", 'err.noRoute': "Nessun percorso trovato. Riprova.", specPrev: 'Precedente', specNext: 'Successivo', watchTitle: 'Guarda gli altri', specWatching: 'Stai guardando', specFollow: 'Focus', specFree: 'Libera', specStop: 'Esci',
     specUnknown: 'in viaggio', specDone: '{name} è arrivato.', specLeft: '{name} ha abbandonato.' },
-  nl: { routeRandom: "Nieuwe route loten", routeRolling: "Nieuwe route zoeken … dit duurt even.", 'err.noRoute': "Geen route gevonden. Probeer het opnieuw.", specPrev: 'Vorige', specNext: 'Volgende', watchTitle: 'Kijk bij de anderen', specWatching: 'Je kijkt naar', specFollow: 'Focus', specFree: 'Vrij', specStop: 'Stoppen',
+  nl: { youAreHere: "Je bent hier", specKeys: "← → wisselen · F camera · X stoppen", routeRandom: "Nieuwe route loten", routeRolling: "Nieuwe route zoeken … dit duurt even.", 'err.noRoute': "Geen route gevonden. Probeer het opnieuw.", specPrev: 'Vorige', specNext: 'Volgende', watchTitle: 'Kijk bij de anderen', specWatching: 'Je kijkt naar', specFollow: 'Focus', specFree: 'Vrij', specStop: 'Stoppen',
     specUnknown: 'onderweg', specDone: '{name} is bij het doel.', specLeft: '{name} heeft opgegeven.' },
 };
 for (const l of Object.keys(SPEC_T)) Object.assign(T[l], SPEC_T[l]);
+
+// Museumsradio
+const RADIO_T = {
+  "de": {
+    "radio": "Radio",
+    "radioOn": "Radio an",
+    "radioOff": "Radio aus",
+    "radioSkip": "Nächstes Stück",
+    "radioNow": "Radio: {name}",
+    "kRadio": "Sender wechseln",
+    "radio.lichthof": "Streicher und Harfe, hell",
+    "radio.nachtwache": "dunkle Flächen, sehr langsam",
+    "radio.fussnote": "Jazz-Trio mit Saxofon",
+    "radio.depot": "elektronisch, treibend",
+    "radio.tutti": "großes Orchester, episch",
+    "radio.werkstatt": "Marimba und Akkordeon, verspielt"
+  },
+  "en": {
+    "radio": "Radio",
+    "radioOn": "Radio on",
+    "radioOff": "Radio off",
+    "radioSkip": "Next track",
+    "radioNow": "Radio: {name}",
+    "kRadio": "switch station",
+    "radio.lichthof": "strings and harp, bright",
+    "radio.nachtwache": "dark pads, very slow",
+    "radio.fussnote": "jazz trio with sax",
+    "radio.depot": "electronic, driving",
+    "radio.tutti": "full orchestra, epic",
+    "radio.werkstatt": "marimba and accordion, playful"
+  },
+  "fr": {
+    "radio": "Radio",
+    "radioOn": "Radio allumée",
+    "radioOff": "Radio éteinte",
+    "radioSkip": "Morceau suivant",
+    "radioNow": "Radio : {name}",
+    "kRadio": "changer de station",
+    "radio.lichthof": "cordes et harpe, clair",
+    "radio.nachtwache": "nappes sombres, très lent",
+    "radio.fussnote": "trio jazz au saxophone",
+    "radio.depot": "électronique, entraînant",
+    "radio.tutti": "grand orchestre, épique",
+    "radio.werkstatt": "marimba et accordéon, joueur"
+  },
+  "es": {
+    "radio": "Radio",
+    "radioOn": "Radio encendida",
+    "radioOff": "Radio apagada",
+    "radioSkip": "Siguiente pieza",
+    "radioNow": "Radio: {name}",
+    "kRadio": "cambiar emisora",
+    "radio.lichthof": "cuerdas y arpa, luminoso",
+    "radio.nachtwache": "capas oscuras, muy lento",
+    "radio.fussnote": "trío de jazz con saxo",
+    "radio.depot": "electrónico, marchoso",
+    "radio.tutti": "gran orquesta, épico",
+    "radio.werkstatt": "marimba y acordeón, juguetón"
+  },
+  "it": {
+    "radio": "Radio",
+    "radioOn": "Radio accesa",
+    "radioOff": "Radio spenta",
+    "radioSkip": "Brano successivo",
+    "radioNow": "Radio: {name}",
+    "kRadio": "cambia stazione",
+    "radio.lichthof": "archi e arpa, luminoso",
+    "radio.nachtwache": "tappeti scuri, molto lento",
+    "radio.fussnote": "trio jazz con sax",
+    "radio.depot": "elettronico, incalzante",
+    "radio.tutti": "grande orchestra, epico",
+    "radio.werkstatt": "marimba e fisarmonica, giocoso"
+  },
+  "nl": {
+    "radio": "Radio",
+    "radioOn": "Radio aan",
+    "radioOff": "Radio uit",
+    "radioSkip": "Volgend nummer",
+    "radioNow": "Radio: {name}",
+    "kRadio": "zender wisselen",
+    "radio.lichthof": "strijkers en harp, licht",
+    "radio.nachtwache": "donkere vlakken, heel traag",
+    "radio.fussnote": "jazztrio met sax",
+    "radio.depot": "elektronisch, stuwend",
+    "radio.tutti": "groot orkest, episch",
+    "radio.werkstatt": "marimba en accordeon, speels"
+  }
+};
+for (const l of Object.keys(RADIO_T)) Object.assign(T[l], RADIO_T[l]);
+
+// Radio-Bedienung
+const RADIO2_T = {
+  de: { radioQuieter: "Leiser", radioLouder: "Lauter", radioPause: "Pause", radioPrev: "Sender zurück", radioNext: "Sender vor" },
+  en: { radioQuieter: "Quieter", radioLouder: "Louder", radioPause: "Pause", radioPrev: "Previous station", radioNext: "Next station" },
+  fr: { radioQuieter: "Moins fort", radioLouder: "Plus fort", radioPause: "Pause", radioPrev: "Station précédente", radioNext: "Station suivante" },
+  es: { radioQuieter: "Más bajo", radioLouder: "Más alto", radioPause: "Pausa", radioPrev: "Emisora anterior", radioNext: "Emisora siguiente" },
+  it: { radioQuieter: "Più piano", radioLouder: "Più forte", radioPause: "Pausa", radioPrev: "Stazione precedente", radioNext: "Stazione successiva" },
+  nl: { radioQuieter: "Zachter", radioLouder: "Harder", radioPause: "Pauze", radioPrev: "Vorige zender", radioNext: "Volgende zender" },
+};
+for (const l of Object.keys(RADIO2_T)) Object.assign(T[l], RADIO2_T[l]);

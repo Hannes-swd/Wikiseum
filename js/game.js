@@ -67,7 +67,8 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     $('mode-admin').classList.toggle('on', name === 'admin');
     $('ach-btn').classList.toggle('on', name === 'ach');
   }
-  document.querySelectorAll('[data-home]').forEach((b) => b.addEventListener('click', () => { leaveRoom(); showView('home'); }));
+  // „Zurück“ führt nur ins Menü; den Raum verlässt man mit „Raum verlassen“
+  document.querySelectorAll('[data-home]').forEach((b) => b.addEventListener('click', () => showView('home')));
   // Ein Menüpunkt „Wettlauf“: darin Tages-Speedrun, allein oder mit Freunden
   function pickMode(p) {
     document.querySelectorAll('.mode-pick button').forEach((x) => x.classList.toggle('on', x.dataset.pick === p));
@@ -400,6 +401,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
           run.runId = d.runId;
         } catch (e) { toast(t('notCounted', { reason: e.message || t('serverDown') })); run.offline = true; }
       }
+      $('rh-at').textContent = article.displayTitle;
       run.t0 = performance.now();
       clearInterval(timer);
       timer = setInterval(tick, 100);
@@ -408,6 +410,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     run.steps.push({ via, back: !!back });
     run.path.push({ title: article.displayTitle, back: !!back });
     const portals = run.steps.length;
+    $('rh-at').textContent = article.displayTitle;
     $('rh-portals').textContent = plural(portals);
     if (run.mode === 'duo') mp.sendRaw({ t: 'r-msg', k: 'prog', d: { at: article.displayTitle, title: article.title, portals } });
     if (article.title === run.target) finish();

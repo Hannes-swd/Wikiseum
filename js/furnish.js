@@ -125,7 +125,8 @@ export function createFurnisher({ group, colliders, interactives, disposables, r
   const potMats = POTS.map((c) => mat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 })));
 
   const add = (mesh, x, y, z, parent = group) => { mesh.position.set(x, y, z); parent.add(mesh); return mesh; };
-  const block = (x, z, hw, hd) => colliders.push({ minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd });
+  // top = Oberkante: darüber kommt man beim Springen hinweg und kann darauf stehen
+  const block = (x, z, hw, hd, top) => colliders.push({ minX: x - hw, maxX: x + hw, minZ: z - hd, maxZ: z + hd, top });
   const rot = (x, z, a) => [x * Math.cos(a) + z * Math.sin(a), -x * Math.sin(a) + z * Math.cos(a)];
 
   // ---------- Pflanzen ----------
@@ -257,7 +258,7 @@ export function createFurnisher({ group, colliders, interactives, disposables, r
     const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(posts[0][0], 0.92, posts[0][1]), mid, new THREE.Vector3(posts[1][0], 0.92, posts[1][1]));
     group.add(new THREE.Mesh(geo(new THREE.TubeGeometry(curve, 24, 0.022, 8)), M.velvet));
     const hw = Math.abs(tx) * half + 0.08, hd = Math.abs(tz) * half + 0.08;
-    block(cx, cz, hw, hd);
+    block(cx, cz, hw, hd, 0.95);
   }
 
   // ---------- Säule ----------

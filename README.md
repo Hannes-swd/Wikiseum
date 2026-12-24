@@ -41,6 +41,21 @@ Besucher im selben Flügel (gleicher Artikel, gleiche Sprache) sehen sich gegens
 - Server: `lib/hub.js` (WebSocket). Lokal läuft er in `server.js`, auf Vercel als Function `api/ws.js`.
 - Auf Vercel laufen mehrere Instanzen. Damit sich alle sicher sehen, eine Redis-Datenbank aus dem Vercel Marketplace verbinden (setzt `REDIS_URL`). Ohne Redis sehen sich nur Besucher, die auf derselben Instanz gelandet sind.
 
+## Radio
+
+Die Musik stammt aus der eigenen MusicEngine (C:/Users/hanne/Cpp/MusicEngine) und ist damit frei zum Streamen.
+Sechs Sender mit je drei Stücken liegen als `audio/<sender>-<n>.m4a` im Projekt.
+
+Neue Stücke erzeugen:
+
+1. Renderer bauen: `cmake --build build --config Release --target MusicRender` (im MusicEngine-Ordner)
+2. `MusicRender.exe --out song.wav --seed 42 --len 150 --mel Saxofon --chord E-Piano --bass Kontrabass --drums 6 --swing 0.6`
+   (`--help` zeigt alle Regler, `--instruments` alle Instrumente)
+3. Umwandeln: `ffmpeg -i song.wav -af loudnorm=I=-19:TP=-1.5:LRA=11 -c:a aac -b:a 96k audio/sender-1.m4a`
+
+Die Sender stehen in `js/radio.js`; dort sagt `n`, wie viele Stücke ein Sender hat.
+Bedienung: Pausenmenü oder Startmenü, Taste R wechselt den Sender.
+
 ## Spielmodi
 
 - **Wettlauf:** Start und Ziel eingeben, dann nur über Portale und Links zum Ziel. Gezählt werden Zeit und Portale (auch das Zurück-Portal zählt als Schritt).
