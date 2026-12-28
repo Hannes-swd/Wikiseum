@@ -3,12 +3,12 @@
 import { t } from './i18n.js';
 
 export const STATIONS = [
-  { id: "lichthof", name: "Lichthof", n: 3, color: "#ff7a1a", c1: "#ffc247", c2: "#ff7a1a", mark: "<circle cx=\"12\" cy=\"12\" r=\"3.6\" fill=\"#fff\"/><g stroke=\"#fff\" stroke-width=\"2.1\" stroke-linecap=\"round\"><path d=\"M12 3.2v2.1M12 18.7v2.1M3.2 12h2.1M18.7 12h2.1M5.8 5.8l1.5 1.5M16.7 16.7l1.5 1.5M18.2 5.8l-1.5 1.5M7.3 16.7l-1.5 1.5\"/></g>" },
-  { id: "nachtwache", name: "Nachtwache", n: 3, color: "#b14bff", c1: "#6a5cff", c2: "#b14bff", mark: "<path d=\"M19 15.3A7.8 7.8 0 0 1 8.7 5a8 8 0 1 0 10.3 10.3z\" fill=\"#fff\"/><path d=\"M16.4 4.2l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z\" fill=\"#fff\"/><circle cx=\"19.4\" cy=\"10.2\" r=\"0.9\" fill=\"#fff\"/>" },
-  { id: "fussnote", name: "Fußnote", n: 3, color: "#0c7ea6", c1: "#19cfc0", c2: "#0c7ea6", mark: "<g stroke=\"#fff\" stroke-width=\"2.9\" stroke-linecap=\"round\"><path d=\"M12 4.6v8.2M8.4 6.7l7.2 4.1M15.6 6.7l-7.2 4.1\"/></g><circle cx=\"12\" cy=\"17.6\" r=\"1.6\" fill=\"#fff\"/>" },
-  { id: "depot", name: "Depot", n: 3, color: "#7b2bff", c1: "#ff2d95", c2: "#7b2bff", mark: "<rect x=\"3.6\" y=\"13.2\" width=\"7.4\" height=\"7.2\" rx=\"1.6\" fill=\"#fff\"/><rect x=\"13\" y=\"13.2\" width=\"7.4\" height=\"7.2\" rx=\"1.6\" fill=\"#fff\" opacity=\".82\"/><rect x=\"8.3\" y=\"4.2\" width=\"7.4\" height=\"7.2\" rx=\"1.6\" fill=\"#fff\"/>" },
-  { id: "tutti", name: "Tutti", n: 3, color: "#b5121b", c1: "#ff5247", c2: "#b5121b", mark: "<path d=\"M4 17.4h16l1.4-9.6-5.3 3.6L12 4.6 7.9 11.4 2.6 7.8z\" fill=\"#fff\"/><rect x=\"4\" y=\"18.7\" width=\"16\" height=\"2.4\" rx=\"1.2\" fill=\"#fff\"/>" },
-  { id: "werkstatt", name: "Werkstatt", n: 3, color: "#17a06a", c1: "#9ee04a", c2: "#17a06a", mark: "<path d=\"M12 2.9l2.1 1.6 2.6-.4 1 2.4 2.4 1-.4 2.6L21.3 12l-1.6 2.1.4 2.6-2.4 1-1 2.4-2.6-.4L12 21.3l-2.1-1.6-2.6.4-1-2.4-2.4-1 .4-2.6L2.7 12l1.6-2.1-.4-2.6 2.4-1 1-2.4 2.6.4z\" fill=\"#fff\"/><circle cx=\"12\" cy=\"12\" r=\"3.3\" fill=\"#17a06a\"/>" },
+  { id: "lichthof", name: "Lichthof", n: 3, color: "#ff7a1a" },
+  { id: "nachtwache", name: "Nachtwache", n: 3, color: "#b14bff" },
+  { id: "fussnote", name: "Fußnote", n: 3, color: "#0c7ea6" },
+  { id: "depot", name: "Depot", n: 3, color: "#7b2bff" },
+  { id: "tutti", name: "Tutti", n: 3, color: "#b5121b" },
+  { id: "werkstatt", name: "Werkstatt", n: 3, color: "#17a06a" },
 ];
 
 const KEY_ST = 'wikiseum:radio', KEY_VOL = 'wikiseum:radiovol', KEY_ON = 'wikiseum:radioon';

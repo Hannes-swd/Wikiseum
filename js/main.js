@@ -150,13 +150,9 @@ function renderAccount() {
 
 // ---------- Museumsradio ----------
 const radio = createRadio({ onChange: (i) => renderRadio(i) });
-// eine Sender-Kachel als buntes App-Symbol
-function tile(s, k) {
-  const g = 'g' + s.id + k;
-  return '<svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="' + g + '" x1="0" y1="0" x2="1" y2="1">'
-    + '<stop offset="0" stop-color="' + s.c1 + '"/><stop offset="1" stop-color="' + s.c2 + '"/></linearGradient></defs>'
-    + '<rect width="24" height="24" rx="6.4" fill="url(#' + g + ')"/>'
-    + '<path d="M0 6.4A6.4 6.4 0 0 1 6.4 0h11.2A6.4 6.4 0 0 1 24 6.4V11C19 14 5 14 0 10.2z" fill="#fff" opacity=".14"/>' + s.mark + '</svg>';
+// Sendercover in der Auswahl und im Miniplayer
+function tile(s) {
+  return '<img src="radio-logos/' + s.id + '.svg" alt="" draggable="false">';
 }
 function renderRadio(info) {
   const st = radio.stations, n = st.length, i = info.index;
@@ -167,10 +163,10 @@ function renderRadio(info) {
     const strip = box.querySelector('.rd-strip');
     strip.innerHTML = [-2, -1, 0, 1, 2].map((d) => {
       const s = st[(i + d + n * 2) % n];
-      return '<button type="button" class="rd-st' + (d === 0 ? ' cur' : '') + '" data-st="' + s.id + '" title="' + s.name + '">' + tile(s, d) + '</button>';
+      return '<button type="button" class="rd-st' + (d === 0 ? ' cur' : '') + '" data-st="' + s.id + '" aria-label="' + s.name + '" title="' + s.name + '">' + tile(s) + '</button>';
     }).join('');
     for (const b of strip.querySelectorAll('button')) b.addEventListener('click', () => radio.setStation(b.dataset.st));
-    box.querySelector('.rd-mini').innerHTML = tile(info.station, 'm');
+    box.querySelector('.rd-mini').innerHTML = tile(info.station);
     box.querySelector('.rd-bar-text b').textContent = info.station.name;
     box.querySelector('.rd-bar-text small').textContent = info.active ? tr('radioPlays') : tr('radioPaused');
     box.querySelector('.rd-name b').textContent = info.station.name;
