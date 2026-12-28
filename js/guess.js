@@ -138,7 +138,12 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     status.textContent=['new','join'].includes(key)?tr('Museum wird vorbereitet …','Preparing museum …'):'…';
     try{
       if(key==='new'||key==='join'){
-        const created=await api(key,{lang:getLang(),mode,name:mp.me.name,id:input?.value});
+        let previous;
+        try { previous = sessionStorage.getItem('wikiseum:lastPuzzle'); } catch {}
+        const created=await api(key,{lang:getLang(),mode,name:mp.me.name,id:input?.value,previous});
+        if (created.mode !== 'daily') {
+          try { sessionStorage.setItem('wikiseum:lastPuzzle', created.id); } catch {}
+        }
         if(stage!=='setup'||$('view-guess').classList.contains('hidden')){api('leave',{},created).catch(()=>{});return}
         session=created;
         if(session.mode==='friends')lobby();else start();

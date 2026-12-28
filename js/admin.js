@@ -70,6 +70,18 @@ export function createAdmin({ account, toast, onAdminChange }) {
     if (input.value) pageInfo(lang, input.value).then((p) => { if (p && input.value === p.title) pickedBox(box, key, p); }).catch(() => {});
   }
 
+  const adminView = $('view-admin');
+  function concealAnswer() {
+    const details = $('admin-puzzle').querySelector('.puzzle-answer');
+    if (details) {
+      details.open = false;
+      details.querySelector('strong').textContent = '';
+    }
+  }
+  new MutationObserver(() => {
+    if (adminView.classList.contains('hidden')) concealAnswer();
+  }).observe(adminView, {attributes:true, attributeFilter:['class']});
+
   function renderPuzzle() {
     const lang = getLang();
     const box = $('admin-puzzle');
@@ -81,10 +93,15 @@ export function createAdmin({ account, toast, onAdminChange }) {
       it: ['Enigma del giorno','Cerca articolo','Casuale','Per le nuove partite di oggi in questa lingua.','Enigma aggiornato.','Articolo non disponibile o con pochi indizi. Riprova.'],
       nl: ['Dagraadsel','Artikel zoeken','Willekeurig','Voor nieuwe rondes van vandaag in deze taal.','Dagraadsel bijgewerkt.','Artikel niet beschikbaar of te weinig aanwijzingen. Probeer opnieuw.']
     };
+    const solutionLabel = {de:'Heutige Lösung', en:'Today’s answer', fr:'Solution du jour', es:'Solución de hoy', it:'Soluzione di oggi', nl:'Oplossing van vandaag'};
     const [heading, search, roll, hint, saved, invalid] = words[lang] || words.en;
     box.innerHTML = `
       <h4>Guess the Wiki <small>${heading} · ${lang.toUpperCase()}</small></h4>
       <p class="acc-note">${hint}</p>
+      <details class="puzzle-answer">
+        <summary>${solutionLabel[lang] || solutionLabel.en}</summary>
+        <strong aria-live="polite"></strong>
+      </details>
       <div class="route-fields"><label class="field"><span>${search}</span>
         <div class="field-wrap"><input class="ar-puzzle" autocomplete="off" spellcheck="false">
         <ul class="sug-list hidden ar-puzzle-sug"></ul></div><div class="picked ar-puzzle-picked"></div>
@@ -92,6 +109,23 @@ export function createAdmin({ account, toast, onAdminChange }) {
       <div class="actions"><button type="button" class="resume ar-save">${esc(t('save'))}</button>
         <button type="button" class="text-btn ar-random">${roll}</button></div>
       <p class="acc-note puzzle-note" role="status"></p>`;
+    const details = box.querySelector('.puzzle-answer');
+    const answer = details.querySelector('strong');
+    let revision = 0;
+    details.ontoggle = async () => {
+      const current = ++revision;
+      answer.textContent = '';
+      if (!details.open || !admin || adminView.classList.contains('hidden')) return;
+      answer.textContent = t('checking');
+      try {
+        const d = await call('guessAnswer', {lang});
+        if (current === revision && details.open && admin && getLang() === lang && !adminView.classList.contains('hidden')) {
+          answer.textContent = d.answer;
+        }
+      } catch (e) {
+        if (current === revision && details.open) answer.textContent = e.message;
+      }
+    };
     wireField(box, 'puzzle', lang);
     const input = box.querySelector('.ar-puzzle');
     const status = box.querySelector('.puzzle-note');
@@ -103,6 +137,8 @@ export function createAdmin({ account, toast, onAdminChange }) {
         return;
       }
       status.textContent = t('checking');
+      concealAnswer();
+      details.hidden = true;
       buttons.forEach(b => b.disabled = true);
       input.disabled = true;
       try {
@@ -113,6 +149,7 @@ export function createAdmin({ account, toast, onAdminChange }) {
       } catch (e) {
         status.textContent = e.message === t('err.server') ? invalid : e.message;
       } finally {
+        details.hidden = false;
         buttons.forEach(b => b.disabled = false);
         input.disabled = false;
       }

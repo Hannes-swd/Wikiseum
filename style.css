@@ -577,3 +577,6 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 @media (pointer:coarse) { #guess-bar { bottom:auto; top:64px; left:14px; transform:none; } }
 .start-panel:has(#view-home:not(.hidden)) .modes { margin-top:24px; }
 .start-panel:has(#view-home:not(.hidden)) .start-foot { padding-top:14px; }
+.puzzle-answer { margin: 14px 0; font-size: 14px; }
+.puzzle-answer summary { cursor: pointer; font-weight: 600; }
+.puzzle-answer strong { display: block; margin-top: 8px; overflow-wrap: anywhere; font-size: 20px; letter-spacing: -.025em; }

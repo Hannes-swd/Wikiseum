@@ -46,6 +46,13 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return send(res, 405, { code: 'server', error: 'Nicht erlaubt' });
     const body = await readBody(req);
 
+    if (a === 'guessAnswer') {
+      if (!LANGS.includes(body.lang)) return send(res, 400, {code:'server'});
+      const { dailyPuzzle } = await import('../lib/guess-daily.js');
+      const puzzle = await dailyPuzzle(body.lang);
+      return send(res, 200, {answer: puzzle.answers[0]});
+    }
+
     if (a === 'guessSet' || a === 'guessRandom') {
       if (!LANGS.includes(body.lang)) return send(res, 400, {code:'server'});
       const title = a === 'guessSet' ? String(body.title || '').trim() : '';

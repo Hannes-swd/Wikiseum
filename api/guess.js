@@ -23,7 +23,14 @@ export default async function handler(req,res) {
         if(Object.keys(await hgetall('gp:'+id)).length>=20)return fail(409);
       }else{
         if(!['solo','friends','daily'].includes(mode))return fail();
-        const data = mode === 'daily' ? await dailyPuzzle(lang) : await makePuzzle(lang);
+        // Tagesartikel und letzte Zufallsrunde des Tabs bleiben von der Ziehung ausgeschlossen.
+        const daily = await dailyPuzzle(lang);
+        let data = daily;
+        if (mode !== 'daily') {
+          const previous = typeof b.previous === 'string' && /^([A-Z0-9]{6}|[a-f0-9-]{36})$/.test(b.previous)
+            ? await getJson('guess:' + b.previous) : null;
+          data = await makePuzzle(lang, '', [...daily.answers, ...(previous?.answers || [])]);
+        }
         id=mode==='friends'?randomInt(36**5,36**6).toString(36).toUpperCase():randomUUID();
         room={...data,mode,started:mode==='friends'?0:Date.now()};
         if(await getJson('guess:'+id))return fail(409);
