@@ -331,8 +331,9 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 #ach-list { list-style: none; margin: 8px 0 0; padding: 0; color: #111; }
 #ach-list li { display: flex; gap: 14px; align-items: center; padding: 13px 0; border-top: 1px solid #e2e0dc; }
 #ach-list li:last-child { border-bottom: 1px solid #e2e0dc; }
-#ach-list .ach-ic { width: 42px; height: 42px; flex: none; display: grid; place-items: center; background: #111; color: #fff; border-radius: 12px; }
-#ach-list .ach-ic svg { width: 22px; height: 22px; }
+#ach-list .ach-ic { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: 12px; }
+
+#ach-list .ach-ic img { display: block; width: 42px; height: 42px; }
 #ach-list b { display: block; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 #ach-list small { display: block; margin-top: 2px; color: #6a6a70; font-size: 12.5px; line-height: 1.4; }
 #ach-list time { margin-left: auto; font-size: 11px; color: #9a9aa0; white-space: nowrap; align-self: flex-start; padding-top: 3px; }

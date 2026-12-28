@@ -54,33 +54,7 @@ const LIST = [
     d: { de: 'Ein Rennen gegen Freunde gewonnen.', en: 'Won a race against friends.', fr: 'Course gagnée contre des amis.', es: 'Ganaste a tus amigos.', it: 'Hai battuto gli amici.', nl: 'Van vrienden gewonnen.' } },
 ];
 
-// Eigene Linien-Symbole statt Emojis
-const ICONS = {
- "theme:backrooms": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"1\"/><path d=\"M3 9h18M8 4v5M16 4v5M9 20v-6h6v6\"/>",
- "theme:hogwarts": "<path d=\"M5 20V10l2-3 2 3v10M15 20V10l2-3 2 3v10M9 13h6M9 20h6M11 20v-3a1 1 0 0 1 2 0v3\"/>",
- "theme:minecraft": "<path d=\"M12 3l8 4.5v9L12 21l-8-4.5v-9z M4 7.5l8 4.5 8-4.5M12 12v9\"/>",
- "theme:rainforest": "<path d=\"M12 21V11M12 11c-4 0-7-3-7-7 4 0 7 3 7 7zM12 15c4 0 7-3 7-7-4 0-7 3-7 7z\"/>",
- "theme:monalisa": "<rect x=\"4\" y=\"3\" width=\"16\" height=\"18\" rx=\"1\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/><path d=\"M7 21c0-4 2.5-6 5-6s5 2 5 6\"/>",
- "theme:area51": "<ellipse cx=\"12\" cy=\"12\" rx=\"9\" ry=\"3\"/><path d=\"M7.5 10.5C8 7.5 10 6 12 6s4 1.5 4.5 4.5M8 17l-1.5 3M16 17l1.5 3M12 15v5\"/>",
- "theme:museum": "<path d=\"M3 9l9-5 9 5M4 9h16M6 9v8M10 9v8M14 9v8M18 9v8M3 20h18M4 17h16\"/>",
- "theme:chess": "<path d=\"M9 20h6M8 17h8l-1-4H9zM10 13l-1-5h6l-1 5M12 8V4M10 5h4\"/>",
- "theme:chernobyl": "<circle cx=\"12\" cy=\"12\" r=\"2\"/><path d=\"M12 10L8.5 4a8 8 0 0 1 7 0zM13.7 13l6.8-.3a8 8 0 0 1-3.5 6zM10.3 13L7 19a8 8 0 0 1-3.5-6z\"/>",
- "theme:pyramids": "<path d=\"M2 20h20M4 20L11 6l7 14M11 6l4 8 2-2 4 8\"/>",
- "theme:matrix": "<path d=\"M6 3v6M6 12v2M10 6v8M10 17v4M14 3v4M14 10v9M18 5v5M18 13v7\"/>",
- "theme:sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1\"/>",
- "portal1": "<path d=\"M6 21V11a6 6 0 0 1 12 0v10M4 21h16\"/><path d=\"M12 10a2 2 0 1 1-2 2\"/>",
- "wings10": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M15.5 8.5l-2 5-5 2 2-5z\"/>",
- "wings50": "<path d=\"M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14\"/>",
- "map": "<rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"1\"/><path d=\"M4 11h7v9M11 11V4M15 11h5\"/>",
- "jump50": "<path d=\"M4 20h16M12 16V4M8 8l4-4 4 4\"/>",
- "meet": "<circle cx=\"8\" cy=\"8\" r=\"3\"/><circle cx=\"16\" cy=\"8\" r=\"3\"/><path d=\"M3 20c0-3 2-5 5-5s5 2 5 5M11 20c0-3 2-5 5-5s5 2 5 5\"/>",
- "chat": "<path d=\"M4 5h16v11H9l-5 4z\"/>",
- "race": "<path d=\"M5 21V4M5 4h12l-2 4 2 4H5\"/>",
- "daily": "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"1\"/><path d=\"M4 10h16M9 3v4M15 3v4M9 15l2 2 4-4\"/>",
- "fast": "<path d=\"M13 2L5 13h6l-1 9 8-11h-6z\"/>",
- "win": "<path d=\"M7 4h10v4a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M9 20l1-3h4l1 3\"/>"
-};
-const svg = (id) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[id] || ''}</svg>`;
+const badge = (id) => `<img src="badges/${id.replace(':', '-')}.svg?v=3" alt="" width="42" height="42" draggable="false">`;
 
 const UI = {
   de: { title: 'Erfolge', of: '{n} von {m}', hidden: 'Noch nicht entdeckt', got: 'Erfolg freigeschaltet' },
@@ -131,7 +105,7 @@ export function createAchievements({ toast }) {
     const open = LIST.filter((a) => got[a.id]).sort((a, b) => got[b.id] - got[a.id]);
     const locked = LIST.length - open.length;
     const day = (ms) => new Date(ms).toLocaleDateString(getLang(), { day: 'numeric', month: 'short' });
-    list.innerHTML = open.map((a) => `<li><span class="ach-ic">${svg(a.id)}</span><span><b>${pick(a.n)}</b><small>${pick(a.d)}</small></span>${got[a.id] > 1e12 ? `<time>${day(got[a.id])}</time>` : ''}</li>`).join('')
+    list.innerHTML = open.map((a) => `<li><span class="ach-ic">${badge(a.id)}</span><span><b>${pick(a.n)}</b><small>${pick(a.d)}</small></span>${got[a.id] > 1e12 ? `<time>${day(got[a.id])}</time>` : ''}</li>`).join('')
       + Array.from({ length: locked }, () => `<li class="locked"><span class="ach-ic">?</span><span><b>???</b><small>${ui('hidden')}</small></span></li>`).join('');
   }
 
