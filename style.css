@@ -228,8 +228,8 @@ kbd { font-family: var(--font); font-size: 11px; background: rgba(255,255,255,0.
 .seg button.on { background: #111; color: #fff; }
 .or { display: flex; align-items: center; gap: 12px; margin: 18px 0 6px; font-size: 12px; color: #8a8a90; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: #d9d8d4; }
-.code-row #duo-code { flex: 1; min-width: 0; font: inherit; font-size: 24px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; padding: 6px 0 10px; border: 0; background: transparent; color: #111; outline: none; }
-.code-row #duo-code::placeholder { letter-spacing: 0; text-transform: none; font-weight: 600; color: #b9b8b4; }
+.code-row :is(#duo-code,#gw-code-input) { flex: 1; min-width: 0; font: inherit; font-size: 24px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; padding: 6px 0 10px; border: 0; background: transparent; color: #111; outline: none; }
+.code-row :is(#duo-code,#gw-code-input)::placeholder { letter-spacing: 0; text-transform: none; font-weight: 600; color: #b9b8b4; }
 .lobby { margin-top: 28px; display: flex; flex-direction: column; }
 .code-box { display: inline-flex; align-items: center; gap: 4px; }
 .lobby-code { display: inline-flex; align-items: center; gap: 8px; padding: 2px 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 22px; font-weight: 800; letter-spacing: 0.14em; color: #111 !important; cursor: pointer; transition: background .15s; }
@@ -519,7 +519,7 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 .radio.collapsed.off .rd-mini { filter: grayscale(1); opacity: 0.55; }
 
 /* Kompakte Wettlaufansicht, mit Platz für längere Listen und Vorschläge. */
-.start-panel:has(> :is(#view-daily,#view-race):not(.hidden)) {
+.start-panel:has(> :is(#view-daily,#view-race,#view-guess):not(.hidden)) {
   padding-block: clamp(12px, 2.6vh, 32px) 12px;
   & > .brand { font-size: clamp(32px, 4.7vh, 48px); }
   & > .mode-view { position:relative; margin-top:clamp(12px,2.4vh,24px); }
@@ -555,3 +555,25 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
     & .resume { padding-block:11px; }
   }
 }
+
+/* Guess the Wiki */
+#guess-box { z-index:25; justify-content:flex-start; background:rgba(8,8,10,.28); pointer-events:auto; }
+#guess-content { overflow-wrap:anywhere; }
+#guess-content h2 { font-size:34px; letter-spacing:-.04em; }
+#guess-content form { margin-top:32px; }
+#guess-content input { flex:1; min-width:0; border:0; color:#111; font:600 22px var(--font); padding:6px 0 10px; outline:none; background:none; }
+#guess-content a { color:#111; }
+#guess-content .link-btn { margin-top:22px; align-self:flex-start; }
+.gw-error { color:#8b382b; margin:10px 0 0; font-size:14px; }
+.gw-error:empty,#guess-score:empty { display:none; }
+#guess-action { font:600 14px var(--font); cursor:pointer; background:#15151b; color:white; border:0; padding:12px; }
+#guess-list { margin:12px 0; padding:0; list-style:none; max-height:28vh; overflow:auto; }
+#guess-list li { padding:9px 10px 9px 0; border-bottom:1px solid #ddd; font-size:14px; }
+#guess-bar { position:absolute; left:50%; bottom:8%; transform:translateX(-50%); pointer-events:auto; text-align:center; }
+#guess-action { box-shadow:0 2px 10px #0003; padding-inline:20px; white-space:nowrap; }
+#guess-score { display:block; background:#fff; color:#15151b; padding:4px; border-radius:6px; margin-top:4px; }
+#guess-pause { background:#394bca; }
+#guess-pause:not(.hidden) + #btn-resume { margin-top:10px; }
+@media (pointer:coarse) { #guess-bar { bottom:auto; top:64px; left:14px; transform:none; } }
+.start-panel:has(#view-home:not(.hidden)) .modes { margin-top:24px; }
+.start-panel:has(#view-home:not(.hidden)) .start-foot { padding-top:14px; }

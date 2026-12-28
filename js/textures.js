@@ -137,6 +137,46 @@ export function panelTexture({ kicker, title, sub, body, facts, accent }, render
 }
 
 // ---------- Transparente Beschriftung (Raumtitel, Schilder, Portal-Titel) ----------
+// Die Rätselschilder verwenden nur Zufallszeichen, unabhängig vom Titel.
+export function mysteryLabel(kicker, dark, renderer, center = false) {
+  const canvas = document.createElement('canvas');
+  canvas.width = center ? 512 : 768;
+  canvas.height = center ? 363 : 226;
+  const g = canvas.getContext('2d');
+  const texture = canvasTex(canvas, renderer);
+  if (center) {
+    g.fillStyle = '#f7f7f5';
+    g.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = `600 ${center ? 20 : 28}px ${SANS}`;
+  g.fillStyle = dark ? '#b0b0b5' : '#6a6a70';
+  spaced(g, kicker.toUpperCase(), canvas.width / 2, center ? 123 : 55, 3);
+  g.font = center ? 'bold 82px Consolas, monospace' : 'bold 76px Consolas, monospace';
+  g.fillStyle = dark ? '#ffffff' : '#141414';
+  const next = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));
+  const letters = Array.from({length: 8}, next);
+  texture.userData.shuffle = () => {
+    for (let i = 0; i < letters.length; i++) {
+      let code = next();
+      if (code === letters[i]) code = code === 'Z' ? 'A' : String.fromCharCode(code.charCodeAt(0) + 1);
+      letters[i] = code;
+    }
+    if (center) {
+      g.fillStyle = '#f7f7f5';
+      g.fillRect(0, 149, 512, 122);
+      g.fillStyle = '#141414';
+    } else {
+      g.clearRect(0, 90, 768, 136);
+    }
+    g.fillText(letters.join(''), canvas.width / 2, center ? 209 : 148);
+    texture.needsUpdate = true;
+  };
+  texture.userData.shuffle();
+  return texture;
+}
+
 export function labelTexture(text, { kicker = '', color = '#111', kickerColor = '#6a6a70', w = 1024, h = 160, size = 64, weight = 800, align = 'center', arrow = '', bg = null, pad = 40 } = {}, renderer) {
   // Text passt immer vollständig: erst verkleinern, dann umbrechen (max. 3 Zeilen), dann weiter verkleinern.
   const c = document.createElement('canvas');

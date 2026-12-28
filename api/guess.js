@@ -1,0 +1,78 @@
+import {randomInt,randomUUID} from 'node:crypto';
+import {getJson,setJson,hgetall,hset,hget,hdel} from '../lib/store.js';
+import {makePuzzle,dailyPuzzle} from '../lib/guess-daily.js';
+import {send,readBody} from '../lib/http.js';
+import {norm,loadPage,puzzlePage} from '../lib/guess.js';
+
+const ttl=7200;
+export default async function handler(req,res) {
+  const fail=(status=400)=>send(res,status,{error:true});
+  if(req.method!=='POST')return fail(405);
+  try{
+    const b=await readBody(req);
+    let {action,id,token,lang,mode}=b;
+    const ok=data=>send(res,200,data);
+    if(action==='new'||action==='join'){
+      if(!['de','en','fr','it','nl','es'].includes(lang))return fail();
+      let room;
+      if(action==='join'){
+        id=String(id).trim().toUpperCase();
+        if(!/^[A-Z0-9]{6}$/.test(id))return fail();
+        room=await getJson('guess:'+id);
+        if(!room||room.mode!=='friends'||room.started)return fail(404);
+        if(Object.keys(await hgetall('gp:'+id)).length>=20)return fail(409);
+      }else{
+        if(!['solo','friends','daily'].includes(mode))return fail();
+        const data = mode === 'daily' ? await dailyPuzzle(lang) : await makePuzzle(lang);
+        id=mode==='friends'?randomInt(36**5,36**6).toString(36).toUpperCase():randomUUID();
+        room={...data,mode,started:mode==='friends'?0:Date.now()};
+        if(await getJson('guess:'+id))return fail(409);
+        await setJson('guess:'+id,room,ttl);
+      }
+      token=randomUUID();
+      const host=action==='new';
+      await hset('gp:'+id,token,{name:String(b.name||'Gast').slice(0,24),host,tries:0},ttl);
+      return ok({id,token,host,mode:room.mode,lang:room.lang,started:room.started});
+    }
+    if(typeof token!=='string'||!/^[a-f0-9-]{36}$/.test(token)||typeof id!=='string'||!/^([A-Z0-9]{6}|[a-f0-9-]{36})$/.test(id))return fail();
+    const room=await getJson('guess:'+id),me=await hget('gp:'+id,token);
+    if(!room||!me)return fail(404);
+    if(action==='leave'){await hdel('gp:'+id,token);return ok({})}
+    if(action==='start'&&me.host&&!room.started){
+      room.started=Date.now();
+      await setJson('guess:'+id,room,ttl);
+    }
+    if(action==='status'||action==='start'){
+      const players=Object.values(await hgetall('gp:'+id));
+      return ok({started:room.started,players,hostPresent:players.some(p=>p.host)});
+    }
+    if(!room.started)return fail();
+    if(action==='page'){
+      let page=room.page;
+      if(b.title!=='?'){
+        if(typeof b.title!=='string'||!await hget('gl:'+id,b.title))return fail();
+        page=await hget('gc:'+id,b.title);
+        if(!page){
+          const raw=await loadPage(room.lang,b.title);
+          if(room.answers.some(a=>norm(raw.title).includes(norm(a))))page=room.page;
+          else page={...puzzlePage(raw,room.answers,false),title:b.title};
+          await hset('gc:'+id,b.title,page,ttl);
+        }
+      }
+      const links=page.sections.flatMap(s=>s.links);
+      await Promise.all(links.map(l=>hset('gl:'+id,l,true,ttl)));
+      return ok(page);
+    }
+    if(action==='guess'&&!me.done){
+      const input=norm(String(b.value||'').slice(0,120));
+      if(!input)return fail();
+      if(Date.now()-(me.last||0)<1200)return fail(429);
+      me.last=Date.now();me.tries++;
+      const correct=room.answers.some(a=>norm(a)===input);
+      if(correct){me.done=true;me.ms=Date.now()-room.started;}
+      await hset('gp:'+id,token,me,ttl);
+      return ok({correct,tries:me.tries,...(correct?{answer:room.answers[0],ms:me.ms}:{})});
+    }
+    return fail();
+  }catch{return fail(502)}
+}

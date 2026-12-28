@@ -63,7 +63,8 @@
 
       <nav class="directory modes" aria-label="Spielmodi" data-i18n-aria="modes">
         <div class="dir-head" data-i18n="modes">Spielmodi</div>
-        <button type="button" id="mode-race"><span><b data-i18n="race">Wettlauf</b><small data-i18n="raceTeaser">Vom Start zum Ziel, nur über Portale. Allein oder zu zweit.</small></span><i>→</i></button>
+        <button type="button" id="mode-race"><span><b data-i18n="race">Wettlauf</b><small data-i18n="raceTeaser">Vom Start zum Ziel, nur über Portale.</small></span><i>→</i></button>
+        <button type="button" id="mode-guess"><span><b>Guess the Wiki</b><small id="guess-teaser"></small></span><i>→</i></button>
       </nav>
 
       <section class="account" aria-label="Konto" data-i18n-aria="account">
@@ -81,6 +82,13 @@
       </div>
 
       <!-- Wettlauf -->
+      <div id="view-guess" class="view mode-view hidden">
+        <button type="button" class="back-link" data-home><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="back">Zurück</span></button>
+        <h2 class="mode-title">Guess the Wiki</h2>
+        <div class="mode-pick"></div>
+        <div id="guess-menu"></div>
+      </div>
+
       <div id="view-race" class="view mode-view hidden">
         <button type="button" class="back-link" data-home><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="back">Zurück</span></button>
         <h2 class="mode-title" data-i18n="race">Wettlauf</h2>
@@ -137,6 +145,7 @@
 
         <div class="dir-head board-head" data-i18n="dailyRoutes">Tagesstrecke heute</div>
         <div id="admin-routes"></div>
+        <div id="admin-puzzle" class="admin-route"></div>
 
         <div class="dir-head board-head" data-i18n="admins">Admins</div>
         <ul id="admin-list" class="admin-list"></ul>
@@ -225,7 +234,9 @@
   <div id="loading" class="screen hidden"><div><div class="spinner"></div><p id="loading-text">Lade …</p></div></div>
 
   <!-- HUD -->
+  <section id="guess-box" class="screen hidden" aria-label="Guess the Wiki"><aside id="guess-content" class="start-panel pause-panel"></aside></section>
   <div id="hud" class="hidden">
+    <div id="guess-bar" class="hidden"><button id="guess-action"></button><small id="guess-score"></small></div>
     <canvas id="minimap" width="220" height="220" title="Karte (M)" data-i18n-title="mapTitle"></canvas>
     <div id="crosshair"></div>
     <div id="chat"><ul id="chat-log"></ul><input id="chat-input" class="hidden" type="text" maxlength="120" autocomplete="off" spellcheck="false" data-i18n-ph="chatPh" placeholder="Nachricht …" /></div>
@@ -287,6 +298,7 @@
       <div id="where-article" class="pause-title"></div>
       <div id="where-room" class="pause-room"></div>
       <div id="where-people" class="pause-people"></div>
+      <button id="guess-pause" class="resume hidden"></button>
       <button id="btn-resume" class="resume">Weiter</button>
       <nav class="directory pause-nav">
         <button id="btn-abort" class="hidden"><span data-i18n="abort">Lauf abbrechen</span><i>×</i></button>

@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@clerk/backend": "^3.41.0",
+    "linkedom": "^0.18.15",
     "redis": "^4.7.0",
     "ws": "^8.18.0"
   }

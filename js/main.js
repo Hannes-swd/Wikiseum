@@ -15,6 +15,7 @@ import { buildWorld } from './world.js';
 import { themeFor } from './themes.js';
 import { createMultiplayer } from './multiplayer.js';
 import { initAccount } from './account.js';
+import { createGuess } from './guess.js';
 import { createGame } from './game.js';
 import { createAdmin } from './admin.js';
 import { createRadio } from './radio.js';
@@ -341,6 +342,8 @@ const game = createGame({
   },
 });
 
+const guess = createGuess({state,mp,game,travel,showStart,resume,updateLockUi,toast});
+
 // Mitläufer, zwischen denen beim Zuschauen gewechselt werden kann
 spectate.list = () => { try { return game.watchList(); } catch { return []; } };
 spectate.watchNext = (e) => watchPeer(e.id, e.name, e.title);
@@ -360,6 +363,7 @@ function setCaption(title) {
 }
 
 function showStart() {
+  guess.reset();
   document.exitPointerLock?.();
   if (typeof scheduleBackdrop === 'function' && state.world) setTimeout(scheduleBackdrop, 0);
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
@@ -414,6 +418,7 @@ async function warmUp(world) {
 }
 
 async function travel(title, opts = {}) {
+  const puzzle = guess.active && !opts.backdrop;
   const { push = true, fromHash = false, color = null, backdrop = false } = opts;
   if (state.busy) { if (!backdrop) state.pendingTravel = [title, opts]; return; }
   state.busy = true;
@@ -424,7 +429,7 @@ async function travel(title, opts = {}) {
     $('loading').classList.remove('hidden');
   }, state.world ? 1200 : 0);
   try {
-    const [article, models] = await Promise.all([loadArticle(state.lang, title), modelsReady, fontsReady]);
+    const [article, models] = await Promise.all([puzzle ? guess.page(title) : loadArticle(state.lang, title), modelsReady, fontsReady]);
     // Jugendschutz: gesperrte Artikel werden nicht betreten
     if (article.blocked) throw Object.assign(new Error('blocked'), { blocked: true });
     await warpIn;
@@ -452,8 +457,8 @@ async function travel(title, opts = {}) {
     state.portalCooldown = performance.now() + 1500;
     world.player = state;
     world.start();
-    fetchThumbs(state.lang, world.portalTitles()).then((m) => { if (state.world === world) world.setPortalThumbs(m); });
-    if (world.needsLeadImage()) fetchThumbs(state.lang, [article.title]).then((m) => { if (state.world === world) world.leadFallback(m.get(article.title)); });
+    if (!puzzle) fetchThumbs(state.lang, world.portalTitles()).then((m) => { if (state.world === world) world.setPortalThumbs(m); });
+    if (!puzzle && world.needsLeadImage()) fetchThumbs(state.lang, [article.title]).then((m) => { if (state.world === world) world.leadFallback(m.get(article.title)); });
     if (!state.warp && !backdrop) state.warp = { dir: 1, t: 1 };
     if (backdrop) {
       // kein Warp-Schleier über dem Startmenü (konnte nach Tab-Wechsel hängen bleiben)
@@ -464,7 +469,7 @@ async function travel(title, opts = {}) {
       return;
     }
     state.attract = false;
-    mp.setWing(`${state.lang}|${article.title}`);
+    if (!puzzle) mp.setWing(`${state.lang}|${article.title}`);
     endWarp(color ? null : '#f4f3f0');
     hideIntro();
     radio.start();
@@ -476,6 +481,7 @@ async function travel(title, opts = {}) {
     state.wasLocked = false;
     state.paused = false;
     updateLockUi();
+    if (puzzle) { guess.arrived(); updateLockUi(); return; }
     game.arrive(article, { via: title, back: !!opts.back });
     if (!backdrop) { achievements.visit(state.lang, article.title); if (opts.color) achievements.unlock('portal1'); }
     if (!fromHash) {
@@ -488,7 +494,7 @@ async function travel(title, opts = {}) {
     // Hintergrund-Flügel im Startmenü: Fehler still übergehen, der nächste kommt ja gleich
     if (!backdrop) toast(err.blocked ? tr('blockedArticle', { title }) : tr('loadFail', { title, err: err.message }));
     if (state.warp) endWarp();
-    if (!state.world) showStart();
+    if (!state.world || (puzzle && state.attract)) showStart();
   } finally {
     clearTimeout(slow);
     state.busy = false;
@@ -516,12 +522,13 @@ function resume() {
   if (isTouch) updateLockUi(); else canvas.requestPointerLock();
 }
 $('btn-wiki').addEventListener('click', () => {
-  if (state.article) window.open(`https://${state.lang}.wikipedia.org/wiki/${encodeURIComponent(state.article.title.replace(/ /g, '_'))}`, '_blank', 'noopener');
+  if (!guess.active && state.article) window.open(`https://${state.lang}.wikipedia.org/wiki/${encodeURIComponent(state.article.title.replace(/ /g, '_'))}`, '_blank', 'noopener');
 });
 
 // URL: #de/Titel  (teilbar; ein altes ?seed=… wird ignoriert)
 let ignoreHash = false;
 function fromHash() {
+  if (guess.active) return false;
   const m = location.hash.match(/^#([a-z-]+)\/([^?]+)(?:\?seed=(.*))?$/);
   if (!m) return false;
   state.lang = m[1];
@@ -570,7 +577,9 @@ document.addEventListener('mousemove', (e) => {
   state.pitch = Math.max(-1.4, Math.min(1.4, state.pitch));
 });
 document.addEventListener('keydown', (e) => {
+  if (guess.modal) return;
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (guess.active && e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey) { e.preventDefault(); guess.action(); return; }
   state.keys[e.code] = true;
   if (e.code === 'KeyT' && state.world && !state.attract && state.locked) { e.preventDefault(); openChat(); return; }
   // Zuschauen: mit Tasten bedienen, die Maus ist ja im Bild gefangen
@@ -722,7 +731,7 @@ function interact(ex, room) {
       <p>${esc(ex.img.caption || '')}</p>`;
     if (ex.img.file) html += `<div class="detail-actions"><a href="https://${state.lang}.wikipedia.org/wiki/${encodeURIComponent(ex.img.file)}" target="_blank" rel="noopener">${tr('imagePage')}</a></div>`;
   }
-  html += `<div class="detail-actions"><a href="${wikiUrl(a.title)}" target="_blank" rel="noopener">${tr('openOnWiki')}</a></div>`;
+  if (!guess.active) html += `<div class="detail-actions"><a href="${wikiUrl(a.title)}" target="_blank" rel="noopener">${tr('openOnWiki')}</a></div>`;
   openDetail(html);
 }
 function factsTable(facts) {
@@ -812,7 +821,7 @@ function frame(now) {
   if (!state.world) { composer.render(); return; }
 
   const k = state.keys;
-  const modal = state.attract || pauseVisible() || !$('detail').classList.contains('hidden') || !$('bigmap').classList.contains('hidden');
+  const modal = guess.modal || state.attract || pauseVisible() || !$('detail').classList.contains('hidden') || !$('bigmap').classList.contains('hidden');
   if (state.attract) {
     // Langsame Kreisfahrt um den Sockel der Eingangshalle
     state.attractA = (state.attractA ?? 0.6) + dt * 0.05;
@@ -939,6 +948,7 @@ function updateWarp(dt) {
 // damit die Reise ohne Warten startet. Das Ergebnis landet im Artikel-Cache.
 const prefetched = new Set();
 function prefetch(title) {
+  if (guess.active) return;
   if (!title) return;
   const key = state.lang + ':' + title;
   if (prefetched.has(key)) return;
@@ -1187,7 +1197,7 @@ function closeBigMap() {
 }
 // Im Wettlauf ist Springen über den Grundriss verboten, sonst erlaubt
 function canTeleport() {
-  try { return !game.running(); } catch { return true; }
+  try { return !guess.active && !game.running(); } catch { return true; }
 }
 big.addEventListener('click', (e) => {
   if (bigDrag?.moved) return; // war ein Ziehen, kein Klick
@@ -1289,7 +1299,7 @@ async function switchBackdropNow() {
 }
 let backdropTimer = null, backdropNext = null;
 const recentBackdrops = [];
-const backdropActive = () => state.attract && !$('start').classList.contains('hidden');
+const backdropActive = () => !guess.active && state.attract && !$('start').classList.contains('hidden');
 function pickBackdrop() {
   const list = BACKDROPS[state.lang] || BACKDROPS.en;
   if (!BACKDROPS[state.lang]) backdropList(state.lang);

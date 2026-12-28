@@ -70,6 +70,57 @@ export function createAdmin({ account, toast, onAdminChange }) {
     if (input.value) pageInfo(lang, input.value).then((p) => { if (p && input.value === p.title) pickedBox(box, key, p); }).catch(() => {});
   }
 
+  function renderPuzzle() {
+    const lang = getLang();
+    const box = $('admin-puzzle');
+    const words = {
+      de: ['Tagesrätsel', 'Artikel suchen', 'Neu auslosen', 'Gilt heute für neue Runden in dieser Sprache.', 'Tagesrätsel geändert.', 'Zu wenig Hinweise oder Artikel nicht verfügbar. Bitte erneut versuchen.'],
+      en: ['Daily puzzle', 'Search articles', 'Randomize', 'Applies to new rounds today in this language.', 'Daily puzzle updated.', 'Too few clues or article unavailable. Please try again.'],
+      fr: ['Énigme du jour','Rechercher un article','Tirer au sort','Pour les nouvelles parties du jour dans cette langue.','Énigme mise à jour.','Article indisponible ou trop peu d’indices. Réessayez.'],
+      es: ['Acertijo diario','Buscar artículo','Al azar','Para las nuevas partidas de hoy en este idioma.','Acertijo actualizado.','Artículo no disponible o con pocas pistas. Inténtalo de nuevo.'],
+      it: ['Enigma del giorno','Cerca articolo','Casuale','Per le nuove partite di oggi in questa lingua.','Enigma aggiornato.','Articolo non disponibile o con pochi indizi. Riprova.'],
+      nl: ['Dagraadsel','Artikel zoeken','Willekeurig','Voor nieuwe rondes van vandaag in deze taal.','Dagraadsel bijgewerkt.','Artikel niet beschikbaar of te weinig aanwijzingen. Probeer opnieuw.']
+    };
+    const [heading, search, roll, hint, saved, invalid] = words[lang] || words.en;
+    box.innerHTML = `
+      <h4>Guess the Wiki <small>${heading} · ${lang.toUpperCase()}</small></h4>
+      <p class="acc-note">${hint}</p>
+      <div class="route-fields"><label class="field"><span>${search}</span>
+        <div class="field-wrap"><input class="ar-puzzle" autocomplete="off" spellcheck="false">
+        <ul class="sug-list hidden ar-puzzle-sug"></ul></div><div class="picked ar-puzzle-picked"></div>
+      </label></div>
+      <div class="actions"><button type="button" class="resume ar-save">${esc(t('save'))}</button>
+        <button type="button" class="text-btn ar-random">${roll}</button></div>
+      <p class="acc-note puzzle-note" role="status"></p>`;
+    wireField(box, 'puzzle', lang);
+    const input = box.querySelector('.ar-puzzle');
+    const status = box.querySelector('.puzzle-note');
+    const buttons = box.querySelectorAll('.actions button');
+    async function update(random) {
+      const title = input.value.trim();
+      if (!random && (!title || picked.puzzle?.title !== title)) {
+        status.textContent = t('pickSuggestion');
+        return;
+      }
+      status.textContent = t('checking');
+      buttons.forEach(b => b.disabled = true);
+      input.disabled = true;
+      try {
+        await call(random ? 'guessRandom' : 'guessSet', {lang, title: random ? '' : title});
+        status.textContent = saved;
+        input.value = '';
+        if (box.contains(input)) pickedBox(box, 'puzzle', null);
+      } catch (e) {
+        status.textContent = e.message === t('err.server') ? invalid : e.message;
+      } finally {
+        buttons.forEach(b => b.disabled = false);
+        input.disabled = false;
+      }
+    }
+    box.querySelector('.ar-save').onclick = () => update(false);
+    box.querySelector('.ar-random').onclick = () => update(true);
+  }
+
   function render() {
     if (!data) return;
     const r = data.route;
@@ -112,6 +163,7 @@ export function createAdmin({ account, toast, onAdminChange }) {
       try { await call('reset', { lang }); toast(t('routeSaved')); await load(); }
       catch (e) { note(e.message, true); }
     });
+    renderPuzzle();
     // Admins
     $('admin-list').innerHTML = data.admins.map((a) => `
       <li><span><span class="admin-star">★</span> ${esc(a.email)}</span>

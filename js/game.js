@@ -1,3 +1,4 @@
+import { createModePicker } from './mode-picker.js';
 // Spielmodi: Wettlauf (allein oder zu zweit) und Tages-Speedrun mit Bestenliste.
 // Ein Lauf beginnt mit der Ankunft im Start-Artikel und endet mit der Ankunft im Ziel.
 import { searchPages, randomTitle, loadArticle, pageInfo } from './wiki.js';
@@ -61,7 +62,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
 
   // ---------- Ansichten im Startmenü ----------
   function showView(name) {
-    for (const v of ['home', 'race', 'daily', 'admin', 'ach']) $(`view-${v}`).classList.toggle('hidden', v !== name);
+    for (const v of ['home', 'race', 'daily', 'guess', 'admin', 'ach']) $(`view-${v}`).classList.toggle('hidden', v !== name);
     $('start').querySelector('.start-panel').scrollTop = 0;
     if (name === 'daily') loadDaily();
     $('mode-admin').classList.toggle('on', name === 'admin');
@@ -71,32 +72,14 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
   document.querySelectorAll('[data-home]').forEach((b) => b.addEventListener('click', () => showView('home')));
   // Ein Menüpunkt „Wettlauf“: darin Tages-Speedrun, allein oder mit Freunden
   const modes = ['daily', 'solo', 'duo'];
-  const modeNames = {
-    de: ['Täglich', 'Solo', 'Freunde'], en: ['Daily', 'Solo', 'Friends'],
-    fr: ['Quotidien', 'Solo', 'Amis'], es: ['Diario', 'Solo', 'Amigos'],
-    it: ['Giornaliero', 'Solo', 'Amici'], nl: ['Dagelijks', 'Solo', 'Vrienden']
-  };
-  const pickers = [...document.querySelectorAll('.mode-pick')];
+  const pickers = [...document.querySelectorAll('#view-race .mode-pick, #view-daily .mode-pick')];
+  const painters = pickers.map(createModePicker);
   let selected = 'daily';
   function paintModes() {
-    const names = modeNames[getLang()] || modeNames.en;
     const i = modes.indexOf(selected);
-    for (const box of pickers) {
-      box.querySelector('.mode-caption b').textContent = t(selected);
-      box.querySelector('.mode-caption small').textContent = t(['pickDaily','pickSolo','pickDuo'][i]);
-      box.querySelectorAll('[data-pick]').forEach((btn, j) => {
-        btn.textContent = names[j];
-        btn.setAttribute('aria-pressed', String(i === j));
-      });
-      box.querySelectorAll('img').forEach((img,j) => img.classList.toggle('on', i === j));
-      box.querySelector('.mode-tabs').style.setProperty('--pos', i);
-    }
+    for (const paint of painters) paint(i, t(selected), t(['pickDaily','pickSolo','pickDuo'][i]));
   }
   for (const box of pickers) {
-    box.innerHTML = '<div class="mode-art">' +
-      modes.map(id => '<img alt="" src="modes/' + id + '.svg">').join('') +
-      '<div class="mode-caption" aria-live="polite"><b></b><small></small></div>' +
-      '</div><div class="mode-tabs">' + modes.map(id => '<button type="button" data-pick="' + id + '"></button>').join('') + '</div>';
     box.addEventListener('click', e => {
       const btn = e.target.closest('button');
       if (!btn) return;
@@ -246,7 +229,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     $('duo-lobby').classList.toggle('hidden', !inRoom);
     $('race-duo').classList.toggle('hidden', inRoom || seg !== 'duo');
     $('race-solo').classList.toggle('hidden', inRoom || seg !== 'solo');
-    document.querySelectorAll('.mode-pick').forEach((el) => el.classList.toggle('hidden', inRoom));
+    pickers.forEach((el) => el.classList.toggle('hidden', inRoom));
     document.querySelector('.route-fields').classList.toggle('hidden', inRoom);
     if (!inRoom) return;
     // Code verdeckt (z. B. beim Streamen); Auge zeigt ihn, Klick kopiert ihn
@@ -554,6 +537,8 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     watchList: () => (lastResult?.mode === 'duo'
       ? [...lastResult.opp.entries()].filter(([, o]) => !o.done && !o.left).map(([id, o]) => ({ id, name: o.name, title: o.title || '' }))
       : []),
+    showView,
+    inRoom: () => !!room,
     running: () => !!run,
     resultOpen: () => !$('result').classList.contains('hidden'),
     // beim Zurückkehren ins Startmenü: Ansicht passend halten

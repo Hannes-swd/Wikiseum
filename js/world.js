@@ -7,7 +7,7 @@ import { CELL, DIRS } from './layout.js';
 import { hashString, makeRng } from './rng.js';
 import { createFurnisher } from './furnish.js';
 import { themeFor, worldUV } from './themes.js';
-import { floorTexture, glowTexture, panelTexture, labelTexture, captionTexture } from './textures.js';
+import { floorTexture, glowTexture, panelTexture, labelTexture, mysteryLabel, captionTexture } from './textures.js';
 
 const T = 0.2;            // Wandstärke pro Seite
 const DOOR_W = 3.4;
@@ -66,6 +66,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   const lazies = [];
   const animated = [];   // Objekte mit Hover-Animation
   const portals = [];
+  let mysterySign = null, shuffleTimer = 0;
   const occluders = [];   // Wände/Böden: verdecken Exponate beim Zielen
   const { rooms, owner, doors, rng } = layout;
   const key = (x, z) => x + ',' + z;
@@ -306,7 +307,10 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     label.position.set(0, 3.6, 0.02);
     root.add(label);
     place(root, slot, 0, 0.0);
-    lazy(label, () => labelTexture(ex.title, {
+    if (back && ex.title === '?') {
+      mysterySign = label;
+      lazy(label, () => mysteryLabel(tr('backTo'), room.dark, renderer), slot.x, slot.z);
+    } else lazy(label, () => labelTexture(ex.title, {
       kicker: back ? tr('backTo') : '', kickerColor: room.dark ? '#b0b0b5' : '#6a6a70',
       color: room.dark ? '#ffffff' : '#141414', w: 1024, h: 300, size: 92, weight: 700, pad: 24,
     }, renderer), slot.x, slot.z);
@@ -583,6 +587,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   floatG.position.y = 2.7;
   centerpiece.add(floatG);
   let leadFallback = null;
+  let mysteryCard = null;
   const leadImg = (hall.section.images || [])[0] || article.sections.map((x) => x.images[0]).find(Boolean) || null;
   const fw = 2.4, fh = 1.7;
   const front = new THREE.Mesh(geo(new THREE.PlaneGeometry(fw, fh)), placeholderMat);
@@ -600,13 +605,16 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   } else {
     // Kein Bild im Artikel: Wikipedia-Artikelbild versuchen, sonst saubere weiße Titelkarte
     const card = () => {
-      const tex = labelTexture(article.displayTitle, { kicker: 'Wikipedia', color: '#111', bg: '#f7f7f5', w: 1024, h: 726, size: 120 }, renderer);
+      const tex = article.title === '?'
+        ? mysteryLabel('Wikipedia', false, renderer, true)
+        : labelTexture(article.displayTitle, { kicker: 'Wikipedia', color: '#111', bg: '#f7f7f5', w: 1024, h: 726, size: 120 }, renderer);
       const m = mat(new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
       disposables.push(tex);
+      if (article.title === '?') mysteryCard = tex;
       front.material = m; backF.material = m;
     };
     card();
-    leadFallback = (url) => {
+    if (!mysteryCard) leadFallback = (url) => {
       if (!url) return;
       loadTex(url, (m) => setLead(m, true), () => {}, HALF, HALF);
     };
@@ -688,6 +696,11 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   let hovered = null;
   function update(dt, t) {
     timeU.value = t;
+    if ((mysteryCard || mysterySign?.material.map) && (shuffleTimer -= dt) <= 0) {
+      mysteryCard?.userData.shuffle();
+      mysterySign?.material.map?.userData.shuffle();
+      shuffleTimer = 0.065;
+    }
     flushReady();
     if (theme && theme.tick) theme.tick(dt, t);
     furnish.tick(dt, t);

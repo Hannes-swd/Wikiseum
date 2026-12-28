@@ -46,6 +46,21 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return send(res, 405, { code: 'server', error: 'Nicht erlaubt' });
     const body = await readBody(req);
 
+    if (a === 'guessSet' || a === 'guessRandom') {
+      if (!LANGS.includes(body.lang)) return send(res, 400, {code:'server'});
+      const title = a === 'guessSet' ? String(body.title || '').trim() : '';
+      if (a === 'guessSet' && (!title || title.length > 200 || /[:|#]/.test(title))) {
+        return send(res, 400, {code:'pickSuggestion'});
+      }
+      const { changeDailyPuzzle } = await import('../lib/guess-daily.js');
+      try {
+        await changeDailyPuzzle(body.lang, title);
+        return send(res, 200, {ok:true});
+      } catch {
+        return send(res, 422, {error:'Dieser Artikel ist nicht als Rätsel verfügbar. Bitte erneut versuchen oder einen anderen wählen.'});
+      }
+    }
+
     if (a === 'add' || a === 'remove') {
       const email = cleanEmail(body.email);
       if (!validEmail(email)) return send(res, 400, { code: 'email', error: 'Ungültige E-Mail-Adresse.' });
