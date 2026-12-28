@@ -540,6 +540,20 @@ for (const l of Object.keys(CODE_T)) Object.assign(T[l], CODE_T[l]);
 for (const l of Object.keys(PLACE_T)) T[l].duoPlace = PLACE_T[l];
 for (const l of Object.keys(CHAT_T)) { T[l].chatPh = CHAT_T[l][0]; T[l].kChat = CHAT_T[l][1]; }
 
+for (const [lang, text] of Object.entries({
+  de: 'Kontoeinstellungen', en: 'Account settings', fr: 'Paramètres du compte',
+  es: 'Ajustes de cuenta', it: 'Impostazioni account', nl: 'Accountinstellingen'
+})) T[lang].accountSettings = text;
+
+for (const [lang, [privacyPrompt, showDetails]] of Object.entries({
+  de: ['Kontodaten wirklich öffnen? Deine E-Mail-Adresse und weitere persönliche Daten werden sichtbar.', 'Daten anzeigen'],
+  en: ['Open account details? Your email address and other personal information will be visible.', 'Show details'],
+  fr: ['Afficher les détails du compte ? Votre adresse e-mail et vos données personnelles seront visibles.', 'Afficher les données'],
+  es: ['¿Mostrar los datos de la cuenta? Tu correo y otros datos personales serán visibles.', 'Mostrar datos'],
+  it: ['Aprire i dati del tuo account? Il tuo indirizzo e-mail e altri dati personali saranno visibili.', 'Mostra dati'],
+  nl: ['Accountgegevens openen? Je e-mailadres en andere persoonlijke gegevens worden zichtbaar.', 'Gegevens tonen']
+})) Object.assign(T[lang], { privacyPrompt, showDetails });
+
 export const LANGS = Object.keys(T);
 const LOCALES = { de: 'de-DE', en: 'en-GB', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', nl: 'nl-NL' };
 

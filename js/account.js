@@ -82,6 +82,18 @@ export async function initAccount({ getName, setName, onChange }) {
     // kurzlebiges Sitzungs-Token für den Server (Bestenliste, Wettlauf zu zweit)
     getToken: () => clerk.session?.getToken() ?? Promise.resolve(null),
     signIn: () => clerk.openSignIn({}),
+    openProfile: () => {
+      if (!clerk.user) return;
+      clerk.openUserProfile({
+        appearance: {
+          elements: {
+            profileSection__profile: { display: 'none' },
+            avatarBox: { display: 'none' },
+            userPreview: { display: 'none' },
+          },
+        },
+      });
+    },
     signOut: () => clerk.signOut(),
     // Name im Konto speichern (nur wenn angemeldet)
     saveName: (name) => {

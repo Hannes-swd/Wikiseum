@@ -35,6 +35,15 @@
   </script>
 </head>
 <body>
+  <dialog id="account-gate" aria-labelledby="gate-title" aria-describedby="gate-note">
+    <form method="dialog">
+      <h2 id="gate-title" data-i18n="accountSettings">Kontoeinstellungen</h2>
+      <p id="gate-note" data-i18n="privacyPrompt">Kontodaten wirklich öffnen? Deine E-Mail-Adresse und weitere persönliche Daten werden sichtbar.</p>
+      <button value="show" data-i18n="showDetails">Daten anzeigen</button>
+      <button value="logout" data-i18n="logout">Abmelden</button>
+      <button value="cancel" data-i18n="close" autofocus>Schließen</button>
+    </form>
+  </dialog>
   <canvas id="view"></canvas>
 
   <!-- Startbildschirm: Wandtafel vor der echten Eingangshalle -->
@@ -63,7 +72,10 @@
           <input id="name" type="text" maxlength="24" autocomplete="nickname" spellcheck="false" />
         </label>
         <p id="acc-note" class="acc-note">So sehen dich die anderen Besucher. Ohne Anmeldung bist du Gast, dein Name bleibt in diesem Browser gespeichert.</p>
-        <button id="btn-login" class="acc-login hidden" type="button">Mit E-Mail anmelden</button>
+        <div class="acc-actions">
+          <button id="btn-profile" class="acc-login hidden" type="button" aria-haspopup="dialog" data-i18n="accountSettings">Kontoeinstellungen</button>
+          <button id="btn-login" class="acc-login hidden" type="button">Mit E-Mail anmelden</button>
+        </div>
       </section>
 
       </div>

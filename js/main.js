@@ -118,7 +118,10 @@ function renderAccount() {
   $('acc-status').textContent = signedIn ? tr('signedIn') : tr('guest');
   if (signedIn && isAdmin) $('acc-status').insertAdjacentHTML('afterbegin', '<span class="admin-star" title="Admin">★</span> ');
   $('acc-note').textContent = signedIn ? tr('accNoteUser') : tr('accNoteGuest');
-  $('btn-login').textContent = signedIn ? tr('logout') : tr('login');
+  $('btn-profile').classList.toggle('hidden', !signedIn || !account);
+  $('btn-login').textContent = tr('login');
+  $('btn-login').classList.toggle('hidden', signedIn || !account);
+  if (!signedIn && $('account-gate').open) $('account-gate').close('cancel');
 }
 {
   const el = $('name');
@@ -141,10 +144,22 @@ function renderAccount() {
   }).then((acc) => {
     if (!acc.available) return;
     account = acc;
-    btn.classList.remove('hidden');
+    const gate = $('account-gate');
+    $('btn-profile').addEventListener('click', () => {
+      if (!acc.signedIn()) return;
+      gate.returnValue = 'cancel';
+      gate.showModal();
+    });
+    gate.addEventListener('close', () => {
+      if (!acc.signedIn()) return;
+      if (gate.returnValue === 'show') acc.openProfile();
+      if (gate.returnValue === 'logout') acc.signOut();
+    });
+    renderAccount();
+
     admin.refresh(acc.signedIn());
     if (acc.signedIn()) mp.setAuth(acc.getToken);
-    btn.addEventListener('click', () => (acc.signedIn() ? acc.signOut() : acc.signIn()));
+    btn.addEventListener('click', () => { if (!acc.signedIn()) acc.signIn(); });
   }).catch((e) => console.warn('Anmeldung nicht verfügbar', e));
 }
 
