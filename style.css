@@ -133,6 +133,22 @@ kbd { font-family: var(--font); font-size: 11px; background: rgba(255,255,255,0.
 .bigmap-head strong { font-size: 17px; font-weight: 700; color: #fff; }
 #bigmap-canvas { flex: 1; width: 100%; min-height: 0; cursor: pointer; }
 
+#detail-body { overflow-wrap: anywhere; }
+#detail-body table { table-layout: fixed; }
+@media (max-width: 760px), (max-height: 480px) {
+  #detail { padding: 8px; }
+  .detail-scroll { padding: 54px 20px 24px; }
+  #detail-close { top: 8px; right: 10px; width: 40px; height: 40px; }
+  #detail-body h2 { font-size: clamp(22px, 6vw, 29px); hyphens: auto; }
+  #detail-body p { font-size: 16px; line-height: 1.55; }
+  #detail-body .hl { margin-left: -12px; padding-left: 9px; }
+  #detail-body td:first-child { padding-right: 10px; }
+  #detail-body .links { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  #detail-body td { display: block; padding: 2px 0 9px; }
+  #detail-body td:first-child { width: auto; border: 0; padding: 9px 0 0; font-size: 13px; }
+}
 @media (max-width: 760px) {
   #start-caption { display: none; }
   .start-panel { width: 100%; padding: 36px 24px 24px; }
