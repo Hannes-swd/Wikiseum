@@ -70,8 +70,47 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
   // „Zurück“ führt nur ins Menü; den Raum verlässt man mit „Raum verlassen“
   document.querySelectorAll('[data-home]').forEach((b) => b.addEventListener('click', () => showView('home')));
   // Ein Menüpunkt „Wettlauf“: darin Tages-Speedrun, allein oder mit Freunden
+  const modes = ['daily', 'solo', 'duo'];
+  const modeNames = {
+    de: ['Täglich', 'Solo', 'Freunde'], en: ['Daily', 'Solo', 'Friends'],
+    fr: ['Quotidien', 'Solo', 'Amis'], es: ['Diario', 'Solo', 'Amigos'],
+    it: ['Giornaliero', 'Solo', 'Amici'], nl: ['Dagelijks', 'Solo', 'Vrienden']
+  };
+  const pickers = [...document.querySelectorAll('.mode-pick')];
+  let selected = 'daily';
+  function paintModes() {
+    const names = modeNames[getLang()] || modeNames.en;
+    const i = modes.indexOf(selected);
+    for (const box of pickers) {
+      box.querySelector('.mode-caption b').textContent = t(selected);
+      box.querySelector('.mode-caption small').textContent = t(['pickDaily','pickSolo','pickDuo'][i]);
+      box.querySelectorAll('[data-pick]').forEach((btn, j) => {
+        btn.textContent = names[j];
+        btn.setAttribute('aria-pressed', String(i === j));
+      });
+      box.querySelectorAll('img').forEach((img,j) => img.classList.toggle('on', i === j));
+      box.querySelector('.mode-tabs').style.setProperty('--pos', i);
+    }
+  }
+  for (const box of pickers) {
+    box.innerHTML = '<div class="mode-art">' +
+      modes.map(id => '<img alt="" src="modes/' + id + '.svg">').join('') +
+      '<div class="mode-caption" aria-live="polite"><b></b><small></small></div>' +
+      '</div><div class="mode-tabs">' + modes.map(id => '<button type="button" data-pick="' + id + '"></button>').join('') + '</div>';
+    box.addEventListener('click', e => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const next = btn.dataset.pick;
+      if (next === selected) return;
+      pickMode(next);
+      const active = pickers.find(el => el.offsetWidth);
+      active?.querySelector('[data-pick="' + next + '"]')?.focus({preventScroll:true});
+    });
+  }
+  paintModes();
   function pickMode(p) {
-    document.querySelectorAll('.mode-pick button').forEach((x) => x.classList.toggle('on', x.dataset.pick === p));
+    selected = p;
+    paintModes();
     if (p === 'daily') { showView('daily'); return; }
     seg = p;
     showView('race');
@@ -79,7 +118,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     $('race-duo').classList.toggle('hidden', seg !== 'duo' || !!room);
     updateDuoNote();
   }
-  document.querySelectorAll('.mode-pick button').forEach((b) => b.addEventListener('click', () => pickMode(b.dataset.pick)));
+
   $('mode-race').addEventListener('click', () => pickMode(room ? 'duo' : 'daily'));
   $('mode-admin').addEventListener('click', () => showView($('view-admin').classList.contains('hidden') ? 'admin' : 'home'));
 
@@ -526,6 +565,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     },
     refreshAccount() { updateDuoNote(); if (!$('view-daily').classList.contains('hidden')) loadDaily(); },
     refreshLang() {
+      paintModes();
       updateDuoNote();
       if (room) renderLobby();
       if (run) { $('rh-portals').textContent = plural(run.steps.length); renderOpp(); }

@@ -1,3 +1,4 @@
+@import url("./scrollbars.css");
 :root {
   --bg: #0b0b0d;
   --ink: #111114;
@@ -213,8 +214,8 @@ kbd { font-family: var(--font); font-size: 11px; background: rgba(255,255,255,0.
 .eye.masked .eye-shut { display: none; }
 .lobby-route { margin-top: 14px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
 .lobby-players { list-style: none; margin: 12px 0 0; padding: 0; }
-.lobby-players li { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #d9d8d4; font-size: 15px; font-weight: 600; }
-.lobby-players li small { font-weight: 400; color: #8a8a90; }
+.lobby-players li { overflow-wrap: anywhere; display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid #d9d8d4; font-size: 15px; font-weight: 600; }
+.lobby-players li small { flex: none; margin-inline: 8px 14px; font-weight: 400; color: #8a8a90; }
 .resume:disabled { background: #b9b8b4; cursor: default; }
 .lobby .link-btn { margin-top: 14px; }
 .route-show { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
@@ -310,13 +311,23 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 #chat-input::placeholder { color: #a0a0a6; }
 
 /* Modus-Auswahl im Wettlauf */
-.mode-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 14px 0 6px; }
-.mode-pick button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; border: 1.5px solid #d9d8d4; border-radius: 12px; background: transparent; color: #111; text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
-.mode-pick button b { font-size: 14px; font-weight: 700; }
-.mode-pick button small { font-size: 11.5px; color: #77777d; }
-.mode-pick button:hover { border-color: #111; }
-.mode-pick button.on { background: #111; border-color: #111; color: #fff; }
-.mode-pick button.on small { color: #bdbdc2; }
+.mode-pick { position:relative; margin: 14px 0 6px; }
+.mode-art { position:relative; overflow:hidden; isolation:isolate; border-radius:16px; height:clamp(135px,17vh,164px); background:#626fce; }
+.mode-art img { position:absolute; width:100%; height:100%; object-fit:cover; opacity:0; }
+.mode-art img.on { opacity:1; animation:mode-in .32s ease-out; }
+@keyframes mode-in { from { transform:scale(1.055); opacity:.5 } }
+.mode-art::after { content:""; position:absolute; inset:22% 0 0; background:linear-gradient(transparent,#16164d99 64%,#17164944); pointer-events:none; z-index:1; }
+.mode-caption { z-index:2; }
+.mode-caption { position:absolute; inset:auto 40px 13px; color:white; text-align:center; text-shadow:0 1px 5px #1c205b99; }
+.mode-caption b { display:block; font-size:clamp(18px,2.2vw,22px); line-height:1.15; letter-spacing:-.03em; }
+.mode-caption small { display:block; font-size:12px; margin-top:3px; }
+.mode-pick button { font:inherit; border:0; background:none; cursor:pointer; padding:0; color:#595965; }
+.mode-tabs { position:absolute; inset:auto 10px 9px; display:grid; grid-template-columns:repeat(3,1fr); isolation:isolate; border-radius:12px; background:#151446b8; backdrop-filter:blur(8px); padding:3px; }
+.mode-tabs button { font-size:13px; font-weight:600; height:32px; color:white; border-radius:9px; }
+.mode-tabs button[aria-pressed=true] { color:#34398f; }
+.mode-tabs button:hover:not([aria-pressed=true]) { background:#ffffff20; }
+.mode-tabs::after { content:""; position:absolute; z-index:-1; inset:3px auto 3px 3px; width:calc((100% - 6px)/3); border-radius:9px; background:#fffdf5; transform:translateX(calc(var(--pos) * 100%)); transition:transform .23s ease; }
+@media(prefers-reduced-motion:reduce){ .mode-art img.on {animation:none} .mode-tabs::after {transition:none} }
 .lobby-count { font-size: 12px; font-weight: 600; color: #77777d; margin: 8px 0 2px; }
 #lobby-players { max-height: 260px; overflow-y: auto; }
 
@@ -476,3 +487,41 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 .rd-close:hover { background: #111; border-color: #111; color: #fff; }
 .radio.collapsed .rd-mini { filter: none; }
 .radio.collapsed.off .rd-mini { filter: grayscale(1); opacity: 0.55; }
+
+/* Kompakte Wettlaufansicht, mit Platz für längere Listen und Vorschläge. */
+.start-panel:has(> :is(#view-daily,#view-race):not(.hidden)) {
+  padding-block: clamp(12px, 2.6vh, 32px) 12px;
+  & > .brand { font-size: clamp(32px, 4.7vh, 48px); }
+  & > .mode-view { position:relative; margin-top:clamp(12px,2.4vh,24px); }
+  & .back-link { position:absolute; right:0; top:0; }
+  & .mode-title { margin:0; font-size:28px; line-height:32px; padding-right:110px; }
+  & .mode-pick { margin:10px 0 0; }
+  & .mode-art { height:clamp(150px,19vh,190px); }
+  & .mode-art img { object-position:50% 30%; }
+  & .mode-caption { bottom:54px; }
+  & .mode-sub { margin-top:10px; font-size:13px; line-height:1.4; }
+  & .route-fields { margin-top:14px; gap:10px; }
+  & .field input { font-size:20px; padding:2px 0 5px; }
+  & .resume, & .route-show, & .board-head { margin-top:16px; }
+  & .or { margin:10px 0 2px; }
+  & .start-foot { padding-top:10px; }
+  & .radio { margin:6px 0; }
+  & .fine:not(.contact) { margin-top:6px; }
+  @media (max-height: 870px) {
+    & .route-fields { grid-template-columns: repeat(2,minmax(0,1fr)); gap:8px 14px; }
+    & .route-fields > button { grid-column:1/-1; }
+    & .field input { font-size:17px; }
+    & .brand { display:none; }
+    & > .mode-view { margin-top:0; }
+    & .resume, & .route-show, & .board-head { margin-top:10px; }
+  }
+  @media (max-height: 760px) {
+    & .mode-art { height:145px; }
+    & .mode-caption { bottom:51px; }
+    & .mode-caption b { font-size:18px; }
+    & .mode-caption small { margin-top:0; }
+    & .route-show { font-size:21px; }
+    & .mode-sub { font-size:12px; }
+    & .resume { padding-block:11px; }
+  }
+}
