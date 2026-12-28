@@ -67,15 +67,53 @@ export function createAdmin({ account, toast, onAdminChange }) {
       if (p && !p.missing) { input.value = p.title; pickedBox(box, key, p); } else pickedBox(box, key, null, q);
     });
     // aktuelle Strecke gleich als Karte zeigen
-    if (input.value) pageInfo(lang, input.value).then((p) => { if (p && input.value === p.title) pickedBox(box, key, p); }).catch(() => {});
+    const initial = input.value;
+    if (initial) {
+      pickedBox(box, key, {title: initial});
+      pageInfo(lang, initial).then(page => {
+        if (page && input.isConnected && input.value === initial) {
+          pickedBox(box, key, {...page, title: initial});
+        }
+      }).catch(() => {}); // Keep the saved title when Wikipedia is unavailable.
+    }
   }
 
   const adminView = $('view-admin');
+  const tabs = [...adminView.querySelectorAll('[role="tab"]')];
+  function selectTab(selected) {
+    if (selected.id !== 'tab-puzzle') concealAnswer();
+    for (const tab of tabs) {
+      const active = selected === tab;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      $(tab.getAttribute('aria-controls')).classList.toggle('hidden', !active);
+    }
+  }
+  tabs.forEach((tab, i) => {
+    tab.onclick = () => selectTab(tab);
+    tab.onkeydown = event => {
+      const next = {ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1}[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      const target = tabs[(next + tabs.length) % tabs.length];
+      selectTab(target);
+      target.focus();
+    };
+  });
+  adminView.addEventListener('error', event => {
+    const img = event.target;
+    if (!img.matches?.('.page-row img')) return;
+    const fallback = document.createElement('span');
+    fallback.className = 'ph';
+    fallback.textContent = img.parentElement.querySelector('b').textContent.slice(0, 1);
+    img.replaceWith(fallback);
+  }, true);
+
   function concealAnswer() {
     const details = $('admin-puzzle').querySelector('.puzzle-answer');
     if (details) {
       details.open = false;
-      details.querySelector('strong').textContent = '';
+      details.querySelector('.picked').textContent = '';
     }
   }
   new MutationObserver(() => {
@@ -100,7 +138,7 @@ export function createAdmin({ account, toast, onAdminChange }) {
       <p class="acc-note">${hint}</p>
       <details class="puzzle-answer">
         <summary>${solutionLabel[lang] || solutionLabel.en}</summary>
-        <strong aria-live="polite"></strong>
+        <div class="picked" aria-live="polite"></div>
       </details>
       <div class="route-fields"><label class="field"><span>${search}</span>
         <div class="field-wrap"><input class="ar-puzzle" autocomplete="off" spellcheck="false">
@@ -110,7 +148,7 @@ export function createAdmin({ account, toast, onAdminChange }) {
         <button type="button" class="text-btn ar-random">${roll}</button></div>
       <p class="acc-note puzzle-note" role="status"></p>`;
     const details = box.querySelector('.puzzle-answer');
-    const answer = details.querySelector('strong');
+    const answer = details.querySelector('.picked');
     let revision = 0;
     details.ontoggle = async () => {
       const current = ++revision;
@@ -120,7 +158,11 @@ export function createAdmin({ account, toast, onAdminChange }) {
       try {
         const d = await call('guessAnswer', {lang});
         if (current === revision && details.open && admin && getLang() === lang && !adminView.classList.contains('hidden')) {
-          answer.textContent = d.answer;
+          answer.innerHTML = pageRow({title: d.answer});
+          const page = await pageInfo(lang, d.answer).catch(() => null);
+          if (page && current === revision && details.open && details.isConnected && admin && getLang() === lang) {
+            answer.innerHTML = pageRow({...page, title: d.answer});
+          }
         }
       } catch (e) {
         if (current === revision && details.open) answer.textContent = e.message;
@@ -223,7 +265,7 @@ export function createAdmin({ account, toast, onAdminChange }) {
 
   return {
     refresh,
-    open: load,
+    open: () => { selectTab(tabs[0]); return load(); },
     rerender: () => { if (data && !$('view-admin').classList.contains('hidden')) load(); else render(); },
     isAdmin: () => admin,
   };

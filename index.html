@@ -141,18 +141,25 @@
       <div id="view-admin" class="view mode-view hidden">
         <button type="button" class="back-link" data-home><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="back">Zurück</span></button>
         <h2 class="mode-title"><span class="admin-star">★</span> <span data-i18n="admin">Admin</span></h2>
-        <p class="mode-sub" data-i18n="adminSub">Hier legst du die Strecke des Tages-Speedruns fest und verwaltest die Admins.</p>
-
-        <div class="dir-head board-head" data-i18n="dailyRoutes">Tagesstrecke heute</div>
-        <div id="admin-routes"></div>
-        <div id="admin-puzzle" class="admin-route"></div>
-
-        <div class="dir-head board-head" data-i18n="admins">Admins</div>
-        <ul id="admin-list" class="admin-list"></ul>
-        <div class="search-row code-row admin-add">
-          <input id="admin-email" type="email" autocomplete="off" spellcheck="false" placeholder="E-Mail-Adresse" data-i18n-ph="emailPh" />
-          <button type="button" id="admin-add" data-i18n="add">Hinzufügen</button>
+        <div class="admin-tabs" role="tablist" aria-label="Admin">
+          <button type="button" role="tab" id="tab-route" aria-controls="panel-route" aria-selected="true" data-i18n="race">Wettlauf</button>
+          <button type="button" role="tab" id="tab-puzzle" aria-controls="panel-puzzle" aria-selected="false" tabindex="-1">Guess the Wiki</button>
+          <button type="button" role="tab" id="tab-admins" aria-controls="panel-admins" aria-selected="false" tabindex="-1" data-i18n="admins">Admins</button>
         </div>
+        <section id="panel-route" role="tabpanel" aria-labelledby="tab-route">
+          <div class="dir-head board-head" data-i18n="dailyRoutes">Tagesstrecke heute</div>
+          <div id="admin-routes"></div>
+        </section>
+        <section id="panel-puzzle" class="hidden" role="tabpanel" aria-labelledby="tab-puzzle">
+          <div id="admin-puzzle" class="admin-route"></div>
+        </section>
+        <section id="panel-admins" class="hidden" role="tabpanel" aria-labelledby="tab-admins">
+          <ul id="admin-list" class="admin-list"></ul>
+          <div class="search-row code-row admin-add">
+            <input id="admin-email" type="email" autocomplete="off" spellcheck="false" placeholder="E-Mail-Adresse" data-i18n-ph="emailPh" />
+            <button type="button" id="admin-add" data-i18n="add">Hinzufügen</button>
+          </div>
+        </section>
         <p id="admin-note" class="acc-note"></p>
       </div>
 

@@ -579,4 +579,44 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 .start-panel:has(#view-home:not(.hidden)) .start-foot { padding-top:14px; }
 .puzzle-answer { margin: 14px 0; font-size: 14px; }
 .puzzle-answer summary { cursor: pointer; font-weight: 600; }
-.puzzle-answer strong { display: block; margin-top: 8px; overflow-wrap: anywhere; font-size: 20px; letter-spacing: -.025em; }
+
+
+/* Admin */
+.start-panel:has(> #view-admin:not(.hidden)) {
+  width: min(680px, 100%);
+  padding-block: clamp(18px, 4vh, 40px) 20px;
+}
+.start-panel:has(> #view-admin:not(.hidden)) > .brand { font-size: clamp(36px, 5vh, 48px); }
+#view-admin { position: relative; margin-top: 24px; }
+#view-admin .back-link { position: absolute; top: 0; right: 0; }
+#view-admin .mode-title { margin: 0; font-size: 28px; line-height: 32px; padding-right: 100px; }
+.admin-tabs { display: flex; padding: 4px; background: #e4e3df; border-radius: 12px; margin-top: 18px; }
+.admin-tabs button {
+  flex: 1; background: transparent; border: 0; border-radius: 9px; color: #55555b;
+  font: inherit; font-size: 14px; font-weight: 600; min-height: 40px; padding: 6px 3px; overflow-wrap: anywhere;
+}
+.admin-tabs button:hover { background: #ffffff70; }
+.admin-tabs button[aria-selected="true"] { background: #111; color: white; }
+#view-admin .board-head { margin-top: 20px; }
+#view-admin .admin-route { border: 0; padding: 0; }
+#view-admin .admin-route h4 { flex-wrap: wrap; gap: 5px 12px; }
+#view-admin .route-fields { grid-template-columns: minmax(0,1fr); margin-top: 16px; }
+#view-admin .field { min-width: 0; }
+#view-admin .picked .pr-text b { white-space: normal; overflow-wrap: anywhere; }
+#view-admin .actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 18px; }
+#view-admin .actions :is(.ar-save,.ar-random) { min-height: 44px; height: 100%; padding: 10px 6px; font-size: 14px; }
+#view-admin .ar-random { border: 1px solid #cccac5; background: transparent; text-decoration: none; color: #111; }
+#view-admin .ar-random:hover { background: #e6e5e1; }
+#view-admin .ar-reset { grid-column: 1/-1; line-height: 1.5; overflow-wrap: anywhere; }
+#admin-list { margin-top: 16px; }
+@media (min-width: 620px) {
+  #admin-routes .route-fields { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+}
+@media (max-width: 760px) {
+  .start-panel:has(> #view-admin:not(.hidden)) { width: 100%; }
+  .admin-tabs button { font-size: 12px; }
+  .admin-tabs button:nth-child(2) { flex: 1.35; }
+}
+@media (max-width: 1320px) {
+  #start:has(#view-admin:not(.hidden)) #start-caption { display: none; }
+}
