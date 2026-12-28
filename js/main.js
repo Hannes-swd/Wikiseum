@@ -114,8 +114,8 @@ let account = null;
 let accInfo = { signedIn: false };
 let isAdmin = false;
 function renderAccount() {
-  const { signedIn, email } = accInfo;
-  $('acc-status').textContent = signedIn ? email || tr('signedIn') : tr('guest');
+  const { signedIn } = accInfo;
+  $('acc-status').textContent = signedIn ? tr('signedIn') : tr('guest');
   if (signedIn && isAdmin) $('acc-status').insertAdjacentHTML('afterbegin', '<span class="admin-star" title="Admin">★</span> ');
   $('acc-note').textContent = signedIn ? tr('accNoteUser') : tr('accNoteGuest');
   $('btn-login').textContent = signedIn ? tr('logout') : tr('login');

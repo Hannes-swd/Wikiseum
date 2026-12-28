@@ -34,7 +34,7 @@ function loadScript(src, pk = null) {
  * @param {object} o
  * @param {() => string} o.getName      aktueller Anzeigename (Gast)
  * @param {(name: string) => void} o.setName  Namen übernehmen (z. B. aus dem Konto)
- * @param {(info: {signedIn: boolean, email?: string}) => void} o.onChange
+ * @param {(info: {signedIn: boolean}) => void} o.onChange
  */
 export async function initAccount({ getName, setName, onChange }) {
   let pk = null;
@@ -61,7 +61,7 @@ export async function initAccount({ getName, setName, onChange }) {
       if (stored) setName(stored);
       else await u.update({ unsafeMetadata: { ...u.unsafeMetadata, displayName: getName() } }).catch(() => {});
     }
-    onChange({ signedIn: !!u, email: u?.primaryEmailAddress?.emailAddress });
+    onChange({ signedIn: !!u });
   };
   clerk.addListener(() => { sync(); });
   // Auf einem anderen Gerät geändert? Beim Zurückkehren zur Seite den Namen neu holen.
