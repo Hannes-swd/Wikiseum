@@ -1,6 +1,6 @@
 // Admin-Seite im Startmenü: Tagesstrecke ändern, Admins hinzufügen und entfernen.
 import { t } from './i18n.js';
-import { attachSuggest, pageRow } from './suggest.js';
+import { attachSuggest, showPages } from './suggest.js';
 import { pageInfo } from './wiki.js';
 import { getLang } from './i18n.js';
 import { serverError } from './game.js';
@@ -51,8 +51,8 @@ export function createAdmin({ account, toast, onAdminChange }) {
     const el = box.querySelector(`.ar-${key}-picked`);
     picked[key] = page;
     el.classList.toggle('wrong', !page && !!q);
-    el.innerHTML = page ? pageRow(page)
-      : q ? `<div class="page-row"><span class="ph">?</span><span class="pr-text"><b>${esc(t('notPageCard', { q }))}</b><small>${esc(t('pickSuggestion'))}</small></span></div>` : '';
+    if (page) return showPages(el, [page], getLang());
+    el.innerHTML = q ? `<div class="page-row"><span class="ph">?</span><span class="pr-text"><b>${esc(t('notPageCard', { q }))}</b><small>${esc(t('pickSuggestion'))}</small></span></div>` : '';
   }
   function wireField(box, key, lang) {
     const input = box.querySelector(`.ar-${key}`);
@@ -105,14 +105,7 @@ export function createAdmin({ account, toast, onAdminChange }) {
       target.focus();
     };
   });
-  adminView.addEventListener('error', event => {
-    const img = event.target;
-    if (!img.matches?.('.page-row img')) return;
-    const fallback = document.createElement('span');
-    fallback.className = 'ph';
-    fallback.textContent = img.parentElement.querySelector('b').textContent.slice(0, 1);
-    img.replaceWith(fallback);
-  }, true);
+
 
   function concealAnswer() {
     $('admin-puzzle').replaceChildren();

@@ -630,3 +630,13 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
   .guess-ranking .board th { font-size:10px; letter-spacing:0; }
   .guess-ranking .board td { font-size:12px; }
 }
+
+.guess-heading { display:flex; align-items:center; gap:9px; margin-right:100px; }
+#view-guess .guess-heading .mode-title { padding:0; font-size:clamp(18px, 6vw, 28px); }
+#guess-help-toggle {
+  flex:none; width:28px; height:28px; border:1px solid #d6d5d2; border-radius:50%;
+  background:#fff; color:#44444a; font:700 15px var(--font); padding:0; cursor:pointer;
+}
+#guess-help-toggle:is(:hover,[aria-expanded="true"]) { color:#fff; background:#111; border-color:#111; }
+#guess-help { margin-top:12px; padding:14px 16px; background:#e6e5e1; border-radius:12px; font-size:14px; line-height:1.45; }
+#guess-help p { margin:4px 0 0; color:#55555b; }

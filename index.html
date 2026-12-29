@@ -84,7 +84,14 @@
       <!-- Wettlauf -->
       <div id="view-guess" class="view mode-view hidden">
         <button type="button" class="back-link" data-home><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="back">Zurück</span></button>
-        <h2 class="mode-title">Guess the Wiki</h2>
+        <div class="guess-heading">
+          <h2 class="mode-title">Guess the Wiki</h2>
+          <button type="button" id="guess-help-toggle" aria-controls="guess-help" aria-expanded="false" aria-label="So spielst du">?</button>
+        </div>
+        <div id="guess-help" hidden>
+          <strong>So spielst du</strong>
+          <p></p>
+        </div>
         <div class="mode-pick"></div>
         <div id="guess-menu"></div>
       </div>

@@ -2,7 +2,7 @@ import { createModePicker } from './mode-picker.js';
 // Spielmodi: Wettlauf (allein oder zu zweit) und Tages-Speedrun mit Bestenliste.
 // Ein Lauf beginnt mit der Ankunft im Start-Artikel und endet mit der Ankunft im Ziel.
 import { searchPages, randomTitle, loadArticle, pageInfo } from './wiki.js';
-import { attachSuggest, pageRow } from './suggest.js';
+import { attachSuggest, showPages } from './suggest.js';
 import { t, portalsText, locale } from './i18n.js';
 
 // Fehler vom Server (Code + Werte) in der aktuellen Sprache
@@ -112,7 +112,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     picked[id] = page;
     const box = $(`${id}-picked`);
     box.classList.remove('wrong');
-    box.innerHTML = page ? pageRow(page) : '';
+    showPages(box, page ? [page] : [], getLang());
   }
   function showMissing(id, q) {
     picked[id] = null;

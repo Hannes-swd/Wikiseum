@@ -479,8 +479,14 @@ async function travel(title, opts = {}) {
     state.portalCooldown = performance.now() + 1500;
     world.player = state;
     world.start();
-    if (!puzzle) fetchThumbs(state.lang, world.portalTitles()).then((m) => { if (state.world === world) world.setPortalThumbs(m); });
-    if (!puzzle && world.needsLeadImage()) fetchThumbs(state.lang, [article.title]).then((m) => { if (state.world === world) world.leadFallback(m.get(article.title)); });
+    if (!puzzle) {
+      const titles = world.portalTitles();
+      if (world.needsLeadImage()) titles.push(article.title);
+      fetchThumbs(state.lang, titles, (images, attempt) => {
+        world.setPortalThumbs(images, attempt);
+        if (images.has(article.title)) world.leadFallback(images.get(article.title), attempt);
+      }, () => state.world === world);
+    }
     if (!state.warp && !backdrop) state.warp = { dir: 1, t: 1 };
     if (backdrop) {
       // kein Warp-Schleier über dem Startmenü (konnte nach Tab-Wechsel hängen bleiben)

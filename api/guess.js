@@ -83,10 +83,12 @@ export default async function handler(req,res) {
         if(!page){
           const raw=await loadPage(room.lang,b.title);
           if(room.answers.some(a=>norm(raw.title).includes(norm(a))))page=room.page;
-          else page={...puzzlePage(raw,room.answers,false),title:b.title};
+          else page={...puzzlePage(raw,room.answers,false,room.names || []),title:b.title};
           await hset('gc:'+id,b.title,page,ttl);
         }
       }
+      // Older daily puzzles and running sessions may still contain unfiltered aliases.
+      if(!room.filtered) page=puzzlePage(page,room.answers,page.title==='?',room.names || []);
       const links=page.sections.flatMap(s=>s.links);
       await Promise.all(links.map(l=>hset('gl:'+id,l,true,ttl)));
       return ok(page);

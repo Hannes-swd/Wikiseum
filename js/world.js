@@ -1,3 +1,4 @@
+import {retryThumb, thumbUrl} from './wiki.js';
 // Baut aus Grundriss + Artikel die 3D-Szene eines Museumsflügels (moderner, cleaner Stil).
 import { loadMedia, mediaMaterial } from './media.js';
 import * as THREE from 'three';
@@ -615,9 +616,10 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
       front.material = m; backF.material = m;
     };
     card();
-    if (!mysteryCard) leadFallback = (url) => {
+    if (!mysteryCard) leadFallback = (url, attempt) => {
       if (!url) return;
-      loadTex(url, (m) => setLead(m, true), () => {}, HALF, HALF);
+      pending.push({url, attempt, x: HALF, z: HALF, apply: m => setLead(m, true)});
+      pump();
     };
   }
   // Leitbild über dem Sockel. Transparente Bilder schweben frei, ohne Tafel und Rahmen.
@@ -673,16 +675,24 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     while (active < 6 && pending.length && !disposed) {
       const job = pending.shift();
       active++;
-      loadTex(job.url, (m) => { active--; ready.push([job, m]); pump(); }, () => { active--; pump(); }, job.x, job.z);
+      loadTex(thumbUrl(job.url, job.attempt), m => {
+        active--; ready.push([job, m]); pump();
+      }, () => {
+        active--;
+        if (!disposed && job.attempt !== undefined) retryThumb(job.attempt, attempt => {
+          if (!disposed) { pending.push({...job, attempt}); pump(); }
+        });
+        pump();
+      }, job.x, job.z);
     }
   }
 
   // Vorschaubilder in die Portale
-  function setPortalThumbs(map) {
+  function setPortalThumbs(map, attempt) {
     for (const p of portals) {
       const url = map.get(p.ex.title);
       if (!url) continue;
-      pending.push({ url, x: p.x, z: p.z, apply: (m) => { p.root.userData.uniforms.uTex.value = m.tex; p.root.userData.uniforms.uHasTex.value = 1; } });
+      pending.push({ url, attempt, x: p.x, z: p.z, apply: (m) => { p.root.userData.uniforms.uTex.value = m.tex; p.root.userData.uniforms.uHasTex.value = 1; } });
     }
     pump();
   }
@@ -764,7 +774,7 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     group, colliders, interactives, rooms, layout, roomAt, portals, player: null,
     theme: themeDef ? { id: themeDef.id, fog: themeDef.fog } : null,
     pickables: [...interactives, ...occluders],
-    leadFallback: (u) => leadFallback && leadFallback(u),
+    leadFallback: (u, attempt) => leadFallback?.(u, attempt),
     needsLeadImage: () => !!leadFallback,
     spawn: { x: HALF, z: HALF + 8, yaw: 0 },
     start() { pump(); },

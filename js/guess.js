@@ -1,6 +1,6 @@
 import {mask} from './mystery.js';
 import {fmtTime} from './game.js';
-import { attachSuggest, pageRow } from './suggest.js';
+import { attachSuggest, showPages } from './suggest.js';
 import { createModePicker } from './mode-picker.js';
 import { t } from './i18n.js';
 import {getLang,onLangChange} from './i18n.js';
@@ -20,6 +20,23 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
   onLangChange(()=>{if(stage==='setup')setup()});
   const label=()=>{$('guess-teaser').textContent=tr('Erkunde ein unbekanntes Museum und errate den Artikel.','Explore a mystery museum and guess the article.')};
   label();onLangChange(label);
+  const help=$('guess-help'), toggle=$('guess-help-toggle');
+  function setHelp(open){
+    help.hidden=!open;
+    toggle.setAttribute('aria-expanded',String(open));
+  }
+  function translateHelp(){
+    const title=tr('So spielst du','How to play');
+    toggle.setAttribute('aria-label',title);
+    toggle.title=title;
+    help.querySelector('strong').textContent=title;
+    help.querySelector('p').textContent=tr(
+      'Errate, welchen Wikipedia-Artikel dein Startraum zeigt. Lies die Tafeln und folge den Portalen für weitere Hinweise. Mit „Zum Rätsel“ kommst du zurück. Wähle dort „Raten“, um deinen Tipp abzugeben.',
+      'Guess the Wikipedia article in your starting room. Read the exhibits and follow portals for clues. Select “Return to puzzle” to go back, then “Guess” to submit your answer.'
+    );
+  }
+  translateHelp();onLangChange(translateHelp);
+  toggle.onclick=()=>setHelp(help.hidden);
   const button=(act,txt,cls='')=>`<button type="button" class="${cls}" data-action="${act}">${txt}</button>`;
   const error=()=>tr('Das hat nicht geklappt. Versuch es erneut.','Please try again.');
   function panel(name,html){
@@ -70,9 +87,7 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     panel('setup',`<p class="mode-sub">${hint}</p>
       ${button('new',friends?tr('Raum erstellen','Create room'):tr('Starten','Start'),'resume')}
       ${friends?'<div class="or"><span>'+t('or')+'</span></div><form class="search-row code-row" data-action="join"><input id="gw-code-input" aria-label="Code" placeholder="Code" maxlength="6" required pattern="[a-zA-Z0-9]{6}" autocomplete="off">'+button('join',t('join'))+'</form>':''}
-      ${daily?'<div class="guess-ranking"></div>':''}
-      <div class="dir-head board-head">${tr('So spielst du','How to play')}</div>
-      <p class="mode-sub">${tr('Lies die Tafeln und erkunde die Portale. „Zum Rätsel“ bringt dich zum Startartikel zurück. Dort kannst du deinen Tipp abgeben.','Read the exhibits and explore portals. Return to the mystery article to submit your guess.')}</p>`);
+      ${daily?'<div class="guess-ranking"></div>':''}`);
     if(daily){
       const target=menu.querySelector('.guess-ranking');
       target.textContent=t('checking');
@@ -82,6 +97,7 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
   }
   $('mode-guess').onclick=()=>{if(game.inRoom())return toast(tr('Verlasse zuerst den Wettlauf-Raum.','Leave the race room first.'));setup()};
   function reset(){
+    setHelp(false);
     clearInterval(timer);
     if(session?.mode==='friends'&&stage!=='won')api('leave').catch(()=>{});
     session=null;active=false;root=null;stage='';
@@ -121,6 +137,7 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     finally{polling=false}
   }
   function lobby(){
+    setHelp(false);
     panel('lobby',`<p>${tr('Raumcode','Room code')}</p><h2 class="gw-code route-show"></h2><p>${tr('Spieler','Players')} <b id="gw-count"></b></p><ul id="guess-list"></ul>
     ${session.host?'<button id="gw-start" class="resume" data-action="start" disabled>'+tr('Gemeinsam starten','Start together')+'</button>':'<p>'+tr('Warte auf den Start …','Waiting for host …')+'</p>'}
     ${button('close',tr('Raum verlassen','Leave room'),'link-btn')}`);
@@ -160,7 +177,7 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     attachSuggest(input,{
       list:body.querySelector('.sug-list'),
       getLang:()=>lang,
-      onPick:page=>{card.innerHTML=pageRow(page)}
+      onPick:page=>{showPages(card,[page],lang)}
     });
     input.addEventListener('input',()=>{card.replaceChildren()});
   }

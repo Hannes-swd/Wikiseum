@@ -55,32 +55,55 @@ export async function randomTitle(lang) {
 
 // Vorschaubilder für viele Artikel auf einmal (für die Portale), je 50 Titel pro Anfrage.
 const thumbCache = new Map();
-export async function fetchThumbs(lang, titles) {
-  const out = new Map();
-  const todo = [];
-  for (const t of titles) {
-    const k = lang + ':' + t;
-    if (thumbCache.has(k)) { if (thumbCache.get(k)) out.set(t, thumbCache.get(k)); } else todo.push(t);
+const delays = [500, 1500, 3500];
+
+// Missing metadata and failed image downloads share one retry budget.
+export function retryThumb(attempt, retry) {
+  if (attempt < delays.length) setTimeout(() => retry(attempt + 1), delays[attempt]);
+}
+
+export function thumbUrl(url, attempt) {
+  if (!attempt) return url;
+  const src = new URL(url, document.baseURI);
+  src.searchParams.set('retry', attempt);
+  return src.href;
+}
+
+export async function fetchThumbs(lang, titles, deliver, active, attempt = 0) {
+  const found = new Map(), todo = [];
+  for (const title of new Set(titles)) {
+    const cached = thumbCache.get(lang + ':' + title);
+    if (cached) found.set(title, cached);
+    else todo.push(title);
   }
-  for (let i = 0; i < todo.length; i += 50) {
+  if (found.size && active()) deliver(found, attempt);
+  for (let i = 0; i < todo.length && active(); i += 50) {
     const batch = todo.slice(i, i + 50);
     const url = `${api(lang)}?action=query&format=json&formatversion=2&origin=*&redirects=1` +
-      `&prop=pageimages&piprop=thumbnail&pithumbsize=330&titles=${encodeURIComponent(batch.join('|'))}`;
+      `&prop=pageimages&piprop=thumbnail&pilimit=50&pithumbsize=330&titles=${encodeURIComponent(batch.join('|'))}`;
+    const images = new Map();
     try {
-      const data = await getJson(url);
-      const back = new Map(batch.map((t) => [t, t]));
-      for (const n of data.query?.normalized || []) back.set(n.to, back.get(n.from) || n.from);
-      for (const r of data.query?.redirects || []) back.set(r.to, back.get(r.from) || r.from);
-      for (const p of data.query?.pages || []) {
-        const orig = back.get(p.title) || p.title;
-        const src = p.thumbnail?.source || null;
-        thumbCache.set(lang + ':' + orig, src);
-        if (src) out.set(orig, src);
+      const res = await fetch(url, {cache: attempt ? 'reload' : 'default'});
+      if (!res.ok) throw Error(res.status);
+      const {query} = await res.json();
+      const names = new Map([...query.normalized || [], ...query.redirects || []].map(r => [r.from,r.to]));
+      const pages = new Map((query.pages || []).map(p => [p.title,p.thumbnail?.source]));
+      for (const title of batch) {
+        let name = title;
+        for (let n = 0; names.has(name) && n < 10; n++) name = names.get(name);
+        const src = pages.get(name);
+        if (!src) continue;
+        thumbCache.set(lang + ':' + title, src);
+        images.set(title, src);
       }
-      for (const t of batch) if (!thumbCache.has(lang + ':' + t)) thumbCache.set(lang + ':' + t, null);
-    } catch { /* ohne Vorschaubilder weiter */ }
+    } catch { /* Retry only the missing titles below. */ }
+    if (!active()) return;
+    if (images.size) deliver(images, attempt);
+    const missing = batch.filter(title => !images.has(title));
+    if (missing.length) retryThumb(attempt, next => {
+      if (active()) fetchThumbs(lang, missing, deliver, active, next);
+    });
   }
-  return out;
 }
 
 // Abschnitte, die nur Quellen/Verweise sind, werden kein eigener Raum.
