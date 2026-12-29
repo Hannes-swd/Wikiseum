@@ -537,7 +537,10 @@ function goBack() {
   travel(prev, { push: false, color: '#ff9a52', back: true });
 }
 
-$('btn-mainmenu').addEventListener('click', () => { state.paused = false; updateLockUi(); showStart(); });
+$('btn-mainmenu').addEventListener('click', () => {
+  if (guess.canGiveUp()) return guess.giveUp();
+  state.paused = false; updateLockUi(); showStart();
+});
 $('btn-resume').addEventListener('click', resume);
 // Lauf abbrechen: zurück ins Startmenü
 $('btn-abort').addEventListener('click', () => { game.abort(); state.paused = false; updateLockUi(); showStart(); });

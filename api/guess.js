@@ -75,6 +75,14 @@ export default async function handler(req,res) {
       return ok({started:room.started,players,hostPresent:players.some(p=>p.host)});
     }
     if(!room.started)return fail();
+    if(action==='giveUp'){
+      if(room.mode!=='solo')return fail();
+      if(!me.done){
+        me.done=true;
+        await hset('gp:'+id,token,me,ttl);
+      }
+      return ok({answer:room.answers[0]});
+    }
     if(action==='page'){
       let page=room.page;
       if(b.title!=='?'){

@@ -170,7 +170,7 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     }
     state.keys={};state.skipPause=true;document.exitPointerLock?.();updateLockUi();
     const hint=tr('Dein Tipp','Your guess');
-    panel('answer',`<div class="pause-kicker">Guess the Wiki</div><h2 class="mode-title">${tr('Welcher Artikel ist das?','Which article is this?')}</h2><form class="search-row" data-action="guess"><input required maxlength="120" autocomplete="off" placeholder="${hint}" aria-label="${hint}"><button>${tr('Prüfen','Check')}</button></form><ul class="sug-list"></ul><div class="picked" aria-live="polite"></div>${button('resume',tr('Weiter erkunden','Keep exploring'),'link-btn')}${button('quit',tr('Runde beenden','End round'),'link-btn')}`);
+    panel('answer',`<div class="pause-kicker">Guess the Wiki</div><h2 class="mode-title">${tr('Welcher Artikel ist das?','Which article is this?')}</h2><form class="search-row" data-action="guess"><input required maxlength="120" autocomplete="off" placeholder="${hint}" aria-label="${hint}"><button>${tr('Prüfen','Check')}</button></form><ul class="sug-list"></ul><div class="picked" aria-live="polite"></div>${button('resume',tr('Weiter erkunden','Keep exploring'),'link-btn')}${button('quit',session.mode==='solo'?tr('Aufgeben und Lösung anzeigen','Give up and reveal answer'):tr('Runde beenden','End round'),'link-btn')}`);
     const input=body.querySelector('input');
     const card=body.querySelector('.picked');
     const lang=session.lang;
@@ -182,11 +182,40 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     input.addEventListener('input',()=>{card.replaceChildren()});
   }
   $('guess-action').onclick=$('guess-pause').onclick=action;
+  function canGiveUp(){
+    return active && session?.mode==='solo' && (stage==='playing'||stage==='answer');
+  }
+  async function giveUp(){
+    if(pending)return;
+    const round=session;
+    pending=true;
+    state.keys={};state.paused=false;state.skipPause=true;updateLockUi();
+    panel('revealing',`<p>${tr('Lösung wird geladen …','Loading answer …')}</p>`);
+    try{
+      const data=await api('giveUp',{},round);
+      if(session!==round)return;
+      panel('revealed',`<div class="pause-kicker">Guess the Wiki</div>
+        <p class="mode-sub">${tr('Gesucht war','The answer was')}</p>
+        <h2 class="mode-title"></h2>
+        <a target="_blank" rel="noopener">Wikipedia ↗</a>
+        ${button('again',tr('Neues Rätsel','New puzzle'),'resume')}
+        ${button('home',tr('Hauptmenü','Main menu'),'link-btn')}`);
+      body.querySelector('h2').textContent=data.answer;
+      body.querySelector('a').href='https://'+round.lang+'.wikipedia.org/wiki/'+encodeURIComponent(data.answer);
+    }catch{
+      if(session===round)panel('revealError',`<p>${tr('Die Lösung konnte nicht geladen werden.','Could not load the answer.')}</p>
+        ${button('retry',tr('Erneut versuchen','Retry'),'resume')}
+        ${button('home',tr('Hauptmenü','Main menu'),'link-btn')}`);
+    }finally{pending=false}
+  }
   async function handle(key){
     if(pending)return;
     if(['solo','daily','friends'].includes(key)){mode=key;setup();return}
     if(key==='close'){reset();setup();return}
     if(key==='resume'){closePanel();stage='playing';resume();return}
+    if((key==='quit'&&canGiveUp())||key==='retry')return giveUp();
+    if(key==='home'||(key==='quit'&&['revealed','revealError'].includes(stage))){showStart();game.showView('home');return}
+    if(key==='again'&&stage==='revealed'){showStart();mode='solo';setup();return handle('new')}
     if(key==='quit'||key==='again'){showStart();setup();return}
     const input=body.querySelector('input');
     if((key==='guess'||key==='join')&&(!input.reportValidity()||!input.value.trim()))return;
@@ -226,5 +255,5 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     area.addEventListener('submit',e=>{e.preventDefault();handle(e.target.dataset.action)});
   }
   dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();handle(stage==='answer'?'resume':'quit')}});
-  return {get active(){return active},page,reset,arrived,action,get modal(){return !dialog.classList.contains('hidden')}};
+  return {get active(){return active},page,reset,arrived,action,canGiveUp,giveUp,get modal(){return !dialog.classList.contains('hidden')}};
 }
