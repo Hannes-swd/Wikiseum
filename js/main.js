@@ -1,3 +1,4 @@
+import {mask,shuffle} from './mystery.js';
 import './consent.js';
 import * as THREE from 'three';
 import { isBlockedTitle } from './safe.js';
@@ -356,10 +357,30 @@ function enterMuseum(title, lang) {
 }
 
 // Schild unten rechts im Startmenü: welcher Flügel gerade im Hintergrund zu sehen ist
+function animateMasks(container) {
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) if (walker.currentNode.data.includes(mask)) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const parts = node.data.split(mask);
+    const fragment = document.createDocumentFragment();
+    fragment.append(parts.shift());
+    for (const part of parts) {
+      const span = document.createElement('span');
+      span.className = 'mystery-word';
+      span.setAttribute('aria-label', '???');
+      span.textContent = shuffle();
+      fragment.append(span, part);
+    }
+    node.replaceWith(fragment);
+  }
+}
+let nextShuffle = 0;
 function setCaption(title) {
   const el = $('start-caption');
   el.innerHTML = `<span class="cap-kicker">${tr('inBackground')}</span><span class="cap-title"></span>`;
   el.querySelector('.cap-title').textContent = title;
+  if (state.article?.puzzle) animateMasks(el);
 }
 
 function showStart() {
@@ -425,7 +446,8 @@ async function travel(title, opts = {}) {
   closeDetail(false);
   const warpIn = state.world && !backdrop ? startWarp(color) : Promise.resolve();
   const slow = backdrop ? null : setTimeout(() => {
-    $('loading-text').textContent = tr('opening', { title });
+    $('loading-text').textContent = tr('opening', { title: puzzle && title === '?' ? mask : title });
+    if (puzzle) animateMasks($('loading-text'));
     $('loading').classList.remove('hidden');
   }, state.world ? 1200 : 0);
   try {
@@ -477,7 +499,7 @@ async function travel(title, opts = {}) {
     $('start').classList.add('hidden');
     $('hud').classList.remove('hidden');
     $('where-article').textContent = article.displayTitle;
-    const prev = state.history[state.history.length - 1];
+    if (puzzle) animateMasks($('where-article'));
     state.wasLocked = false;
     state.paused = false;
     updateLockUi();
@@ -714,7 +736,7 @@ function interact(ex, room) {
   // Links gibt es nur als Portale in den Räumen, nicht in der Leseansicht (sonst wäre jede Abkürzung ein Klick)
   if (ex.type === 'text' || ex.type === 'intro') {
     const s = ex.type === 'intro' ? a.sections[0] : ex.section;
-    const crumb = s === a.sections[0] ? a.displayTitle : (s.parent && s.parent.title !== a.title ? `${a.displayTitle} › ${s.parent.title}` : a.displayTitle);
+    const crumb = s === a.sections[0] ? a.displayTitle : (s.parent && s.parent.title !== a.title && s.parent.title !== a.displayTitle ? `${a.displayTitle} › ${s.parent.title}` : a.displayTitle);
     html = `<div class="crumb">${esc(crumb)}</div><h2>${esc(s === a.sections[0] ? a.displayTitle : s.title)}</h2>`;
     html += s.paragraphs.map((p) => {
       const hl = ex.text && ex.text.includes(p.slice(0, 80)) ? ' class="hl"' : '';
@@ -739,6 +761,7 @@ function factsTable(facts) {
 }
 function openDetail(html) {
   $('detail-body').innerHTML = html;
+  if (guess.active) animateMasks($('detail-body'));
   $('detail').classList.remove('hidden');
   document.exitPointerLock?.();
   const hl = $('detail-body').querySelector('.hl');
@@ -818,6 +841,12 @@ function frame(now) {
   last = now;
   const t = now / 1000;
   updateWarp(dt);
+  if ((guess.active || state.article?.puzzle) && now >= nextShuffle) {
+    nextShuffle = now + 65;
+    for (const el of document.getElementsByClassName('mystery-word')) {
+      if (el.offsetWidth) el.textContent = shuffle(el.textContent);
+    }
+  }
   if (!state.world) { composer.render(); return; }
 
   const k = state.keys;
@@ -922,6 +951,7 @@ function frame(now) {
   if (room && room !== state.room) {
     state.room = room;
     $('where-room').textContent = room.kind === 'hall' ? tr('hall') : room.name;
+    if (guess.active) animateMasks($('where-room'));
   }
   drawMiniMap();
   composer.render();
@@ -1168,6 +1198,7 @@ big.addEventListener('mouseleave', () => { bigHover = null; redrawBigMap(); });
 function openBigMap() {
   $('bigmap').classList.remove('hidden');
   $('bigmap-title').textContent = tr('floorplan') + ': ' + state.article.displayTitle;
+  if (guess.active) animateMasks($('bigmap-title'));
   $('bigmap-hint').textContent = canTeleport() ? tr('bigmapHint') : tr('noTeleport');
   bigHover = null;
   document.exitPointerLock?.();

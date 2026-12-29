@@ -1,3 +1,6 @@
+import {mask} from './mystery.js';
+import {fmtTime} from './game.js';
+import { attachSuggest, pageRow } from './suggest.js';
 import { createModePicker } from './mode-picker.js';
 import { t } from './i18n.js';
 import {getLang,onLangChange} from './i18n.js';
@@ -33,9 +36,30 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     }
   }
   async function api(action,data={},s=session){
-    const res=await fetch('/api/guess',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id:s?.id,token:s?.token,...data})});
+    const headers=action==='board'||(action==='new'&&data.mode==='daily')?await game.runHeaders():{'Content-Type':'application/json'};
+    const res=await fetch('/api/guess',{method:'POST',headers,body:JSON.stringify({action,id:s?.id,token:s?.token,...data})});
     if(!res.ok)throw Error(res.status===429?tr('Warte kurz.','Wait a moment.'):res.status===404||res.status===409?tr('Raum nicht gefunden, voll oder schon gestartet.','Room unavailable or already started.'):error());
     return res.json();
+  }
+  function showBoard(container, rows) {
+    container.innerHTML=`<div class="dir-head board-head">${t('boardToday')}</div>
+      <table class="board"><thead><tr><th>#</th><th>${t('name')}</th><th>${tr('Versuche','Tries')}</th><th>${t('colTime')}</th></tr></thead><tbody></tbody></table>`;
+    const list=container.querySelector('tbody');
+    if(!rows.length)list.innerHTML=`<tr class="empty"><td colspan="4">${t('boardEmpty')}</td></tr>`;
+    const tip=document.createElement('p');
+    tip.className='acc-note';
+    tip.textContent=tr('Deine erste Lösung zählt. Weniger Versuche gewinnen, bei Gleichstand die schnellere Zeit.','Your first solve counts. Fewest guesses wins, then fastest time.');
+    container.append(tip);
+    rows.forEach((entry,index)=>{
+      const row=document.createElement('tr');
+      if(entry.me)row.className='me';
+      for(const value of [index+1,entry.name,entry.tries,fmtTime(entry.ms)]){
+        const cell=document.createElement('td');
+        cell.textContent=value;
+        row.append(cell);
+      }
+      list.append(row);
+    });
   }
   function setup(){
     const daily=mode==='daily',friends=mode==='friends';
@@ -46,8 +70,15 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     panel('setup',`<p class="mode-sub">${hint}</p>
       ${button('new',friends?tr('Raum erstellen','Create room'):tr('Starten','Start'),'resume')}
       ${friends?'<div class="or"><span>'+t('or')+'</span></div><form class="search-row code-row" data-action="join"><input id="gw-code-input" aria-label="Code" placeholder="Code" maxlength="6" required pattern="[a-zA-Z0-9]{6}" autocomplete="off">'+button('join',t('join'))+'</form>':''}
+      ${daily?'<div class="guess-ranking"></div>':''}
       <div class="dir-head board-head">${tr('So spielst du','How to play')}</div>
       <p class="mode-sub">${tr('Lies die Tafeln und erkunde die Portale. „Zum Rätsel“ bringt dich zum Startartikel zurück. Dort kannst du deinen Tipp abgeben.','Read the exhibits and explore portals. Return to the mystery article to submit your guess.')}</p>`);
+    if(daily){
+      const target=menu.querySelector('.guess-ranking');
+      target.textContent=t('checking');
+      api('board',{lang:getLang()}).then(data=>showBoard(target,data.board))
+        .catch(()=>{target.textContent=error()});
+    }
   }
   $('mode-guess').onclick=()=>{if(game.inRoom())return toast(tr('Verlasse zuerst den Wettlauf-Raum.','Leave the race room first.'));setup()};
   function reset(){
@@ -111,9 +142,9 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     const data=title==='?'&&root?root:await api('page',{title});
     if(s!==session)throw Error('expired');
     if(data.title==='?')root=data;
-    const sections=data.sections.map((v,i)=>({...v,level:i?2:1,title:v.title||(i?'Hinweis '+i:tr('Unbekannter Artikel','Mystery article')),images:[],facts:[],parent:null}));
+    const sections=data.sections.map((v,i)=>({...v,level:i?2:1,title:v.title||(i?'Hinweis '+i:(data.title==='?'?mask:data.title)),images:[],facts:[],parent:null}));
     for(const section of sections.slice(1))section.parent=sections[0];
-    return {title:data.title,displayTitle:data.title==='?'?sections[0].title:data.title,lang:s.lang,sections};
+    return {puzzle:true,title:data.title,displayTitle:data.title==='?'?sections[0].title:data.title,lang:s.lang,sections};
   }
   function action(){
     if(!active||state.busy||!dialog.classList.contains('hidden')||!$('detail').classList.contains('hidden')||!$('bigmap').classList.contains('hidden'))return;
@@ -122,7 +153,16 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     }
     state.keys={};state.skipPause=true;document.exitPointerLock?.();updateLockUi();
     const hint=tr('Dein Tipp','Your guess');
-    panel('answer',`<div class="pause-kicker">Guess the Wiki</div><h2 class="mode-title">${tr('Welcher Artikel ist das?','Which article is this?')}</h2><form class="search-row" data-action="guess"><input required maxlength="120" autocomplete="off" placeholder="${hint}" aria-label="${hint}"><button>${tr('Prüfen','Check')}</button></form>${button('resume',tr('Weiter erkunden','Keep exploring'),'link-btn')}${button('quit',tr('Runde beenden','End round'),'link-btn')}`);
+    panel('answer',`<div class="pause-kicker">Guess the Wiki</div><h2 class="mode-title">${tr('Welcher Artikel ist das?','Which article is this?')}</h2><form class="search-row" data-action="guess"><input required maxlength="120" autocomplete="off" placeholder="${hint}" aria-label="${hint}"><button>${tr('Prüfen','Check')}</button></form><ul class="sug-list"></ul><div class="picked" aria-live="polite"></div>${button('resume',tr('Weiter erkunden','Keep exploring'),'link-btn')}${button('quit',tr('Runde beenden','End round'),'link-btn')}`);
+    const input=body.querySelector('input');
+    const card=body.querySelector('.picked');
+    const lang=session.lang;
+    attachSuggest(input,{
+      list:body.querySelector('.sug-list'),
+      getLang:()=>lang,
+      onPick:page=>{card.innerHTML=pageRow(page)}
+    });
+    input.addEventListener('input',()=>{card.replaceChildren()});
   }
   $('guess-action').onclick=$('guess-pause').onclick=action;
   async function handle(key){
@@ -153,8 +193,10 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
         if(!data.correct){status.textContent=tr('Noch nicht richtig. Versuch es erneut!','Not quite. Try again!');input.select();return}
         panel('won',`<p>${tr('Richtig!','Correct!')}</p><h2></h2><p>${(data.ms/1000).toFixed(1)} s · ${tr('Versuche','Attempts')}: ${data.tries}</p>
           <a target="_blank" rel="noopener">Wikipedia ↗</a>
+          ${data.board?'<div class="guess-ranking"></div>':''}
           ${session.mode==='friends'?'<ul id="guess-list"></ul>':''}
           ${session.mode==='solo'?button('again',tr('Neues Rätsel','New puzzle'),'resume'):''}${button('quit',tr('Hauptmenü','Main menu'),'link-btn')}`);
+        if(data.board)showBoard(body.querySelector('.guess-ranking'),data.board);
         body.querySelector('h2').textContent=data.answer;
         body.querySelector('a').href='https://'+session.lang+'.wikipedia.org/wiki/'+encodeURIComponent(data.answer);
         if(session.mode==='friends')poll();

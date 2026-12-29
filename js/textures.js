@@ -1,3 +1,4 @@
+import {mask, shuffle} from './mystery.js';
 // Prozedurale Canvas-Texturen im cleanen, modernen Stil.
 import * as THREE from 'three';
 import { t as tr } from './i18n.js';
@@ -85,6 +86,20 @@ export function glowTexture() {
 }
 
 // ---------- Texttafel ----------
+// Repaint only the masked heading, preserving the rest of the canvas.
+function animatedHeading(texture, g, draw) {
+  let letters = '';
+  texture.userData.shuffle = () => {
+    letters = shuffle(letters);
+    g.save();
+    draw(letters);
+    g.restore();
+    texture.needsUpdate = true;
+  };
+  texture.userData.shuffle();
+  return texture;
+}
+
 export function panelTexture({ kicker, title, sub, body, facts, accent }, renderer) {
   const W = 768, H = 1056, P = 56;
   const c = document.createElement('canvas');
@@ -97,7 +112,7 @@ export function panelTexture({ kicker, title, sub, body, facts, accent }, render
   spaced(g, (kicker || '').toUpperCase().slice(0, 48), P, P + 44, 3);
   g.fillStyle = '#111';
   g.font = `800 46px ${SANS}`;
-  const tl = wrapLines(g, title, W - P * 2).slice(0, 3);
+  const tl = wrapLines(g, title.replaceAll(mask,"MMMMMMMM"), W - P * 2).slice(0, 3);
   let y = P + 104;
   tl.forEach((l) => { g.fillText(l, P, y); y += 54; });
   if (sub) { g.fillStyle = '#8a8a8a'; g.font = `500 20px ${SANS}`; g.fillText(sub, P, y); y += 20; }
@@ -133,7 +148,18 @@ export function panelTexture({ kicker, title, sub, body, facts, accent }, render
   g.fillStyle = accent;
   g.font = `600 21px ${SANS}`;
   g.fillText(cut ? tr('readMore') : tr('open'), P, H - P);
-  return canvasTex(c, renderer);
+  const tex = canvasTex(c, renderer);
+  if (!title.includes(mask) && !kicker?.includes(mask)) return tex;
+  return animatedHeading(tex, g, letters => {
+    g.fillStyle = '#fbfbfa';
+    g.fillRect(0, P+12, W, 54+54*tl.length);
+    g.fillStyle = accent;
+    g.font = `600 19px ${SANS}`;
+    spaced(g, kicker.toUpperCase().replaceAll(mask,letters), P, P+44, 3);
+    g.fillStyle = '#111';
+    g.font = `800 46px ${SANS}`;
+    tl.forEach((line,i)=>g.fillText(line.replaceAll('MMMMMMMM',letters), P, P+104+i*54));
+  });
 }
 
 // ---------- Transparente Beschriftung (Raumtitel, Schilder, Portal-Titel) ----------
@@ -155,14 +181,9 @@ export function mysteryLabel(kicker, dark, renderer, center = false) {
   spaced(g, kicker.toUpperCase(), canvas.width / 2, center ? 123 : 55, 3);
   g.font = center ? 'bold 82px Consolas, monospace' : 'bold 76px Consolas, monospace';
   g.fillStyle = dark ? '#ffffff' : '#141414';
-  const next = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));
-  const letters = Array.from({length: 8}, next);
+  let letters = '';
   texture.userData.shuffle = () => {
-    for (let i = 0; i < letters.length; i++) {
-      let code = next();
-      if (code === letters[i]) code = code === 'Z' ? 'A' : String.fromCharCode(code.charCodeAt(0) + 1);
-      letters[i] = code;
-    }
+    letters = shuffle(letters);
     if (center) {
       g.fillStyle = '#f7f7f5';
       g.fillRect(0, 149, 512, 122);
@@ -170,7 +191,7 @@ export function mysteryLabel(kicker, dark, renderer, center = false) {
     } else {
       g.clearRect(0, 90, 768, 136);
     }
-    g.fillText(letters.join(''), canvas.width / 2, center ? 209 : 148);
+    g.fillText(letters, canvas.width / 2, center ? 209 : 148);
     texture.needsUpdate = true;
   };
   texture.userData.shuffle();
@@ -189,7 +210,7 @@ export function labelTexture(text, { kicker = '', color = '#111', kickerColor = 
   const maxW = w - pad * 2;
   const kSize = kicker ? Math.round(size * 0.4) : 0;
   const kGap = kicker ? kSize * 1.1 : 0;
-  const full = arrow ? `${arrow}  ${text}` : text;
+  const full = (arrow ? `${arrow}  ${text}` : text).replaceAll(mask,'MMMMMMMM');
   const availH = h - pad * 0.6 - kSize - kGap;
   let fs = size, lines = [full];
   const fits = () => lines.every((l) => g.measureText(l).width <= maxW) && lines.length * fs * 1.12 <= availH;
@@ -203,16 +224,25 @@ export function labelTexture(text, { kicker = '', color = '#111', kickerColor = 
   }
   const lh = fs * 1.12;
   const blockH = kSize + kGap + lines.length * lh;
-  let y = (h - blockH) / 2;
-  if (kicker) {
-    g.fillStyle = kickerColor;
-    g.font = `600 ${kSize}px ${SANS}`;
-    spaced(g, kicker.toUpperCase(), x, y + kSize / 2, 3);
-    y += kSize + kGap;
+  function paint(letters) {
+    let y = (h - blockH) / 2;
+    if (kicker) {
+      g.fillStyle = kickerColor;
+      g.font = `600 ${kSize}px ${SANS}`;
+      spaced(g, kicker.toUpperCase().replaceAll(mask,letters), x, y + kSize / 2, 3);
+      y += kSize + kGap;
+    }
+    g.fillStyle = color;
+    g.font = `${weight} ${fs}px ${SANS}`;
+    lines.forEach((l, i) => g.fillText(l.replaceAll('MMMMMMMM',letters), x, y + lh * (i + 0.5)));
   }
-  g.fillStyle = color;
-  g.font = `${weight} ${fs}px ${SANS}`;
-  lines.forEach((l, i) => g.fillText(l, x, y + lh * (i + 0.5)));
+  if (text.includes(mask) || kicker.includes(mask)) {
+    return animatedHeading(canvasTex(c,renderer), g, letters => {
+      g.clearRect(0,0,w,h);
+      paint(letters);
+    });
+  }
+  paint('MMMMMMMM');
   return canvasTex(c, renderer);
 }
 

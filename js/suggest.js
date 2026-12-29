@@ -27,7 +27,7 @@ export function attachSuggest(input, { list, getLang, onPick }) {
       li.addEventListener('mousemove', () => { if (active !== i) { active = i; render(); } });
     });
   }
-  function clear() { items = []; active = -1; list.innerHTML = ''; }
+  function clear() { clearTimeout(timer); seq++; items = []; active = -1; list.innerHTML = ''; }
   function pick(i) {
     const p = items[i];
     if (!p) return;
@@ -37,9 +37,9 @@ export function attachSuggest(input, { list, getLang, onPick }) {
   }
 
   input.addEventListener('input', () => {
-    clearTimeout(timer);
+    clear();
     const q = input.value;
-    if (!q.trim()) { clear(); return; }
+    if (!q.trim()) return;
     timer = setTimeout(async () => {
       const my = ++seq;
       let r = [];
@@ -54,7 +54,10 @@ export function attachSuggest(input, { list, getLang, onPick }) {
     if (e.key === 'ArrowDown') { active = (active + 1) % items.length; render(); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { active = (active - 1 + items.length) % items.length; render(); e.preventDefault(); }
     else if (e.key === 'Enter') { e.preventDefault(); pick(Math.max(0, active)); }
-    else if (e.key === 'Escape') { clear(); }
+    else if (e.key === 'Escape') { clear(); e.stopPropagation(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      list.children[active]?.scrollIntoView({block:'nearest'});
+    }
   });
   input.addEventListener('blur', () => setTimeout(clear, 120));
 

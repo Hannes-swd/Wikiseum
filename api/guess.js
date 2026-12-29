@@ -1,10 +1,25 @@
 import {randomInt,randomUUID} from 'node:crypto';
-import {getJson,setJson,hgetall,hset,hget,hdel} from '../lib/store.js';
-import {makePuzzle,dailyPuzzle} from '../lib/guess-daily.js';
+import {today} from '../lib/daily.js';
+import {bearer} from '../lib/http.js';
+import {userFromToken} from '../lib/auth.js';
+import {firstJson,getJson,setJson,hgetall,hset,hget,hdel} from '../lib/store.js';
+import {makePuzzle,dailyPuzzle,currentPuzzle} from '../lib/guess-daily.js';
 import {send,readBody} from '../lib/http.js';
 import {norm,loadPage,puzzlePage} from '../lib/guess.js';
 
 const ttl=7200;
+const boardKey=(p,day=today())=>'guess-board:'+day+':'+p.lang+':'+p.answers[0];
+async function playerId(req){
+  const token=bearer(req);
+  const guest=String(req.headers['x-guest']||'').replace(/[^a-z0-9-]/gi,'').slice(0,40);
+  return (token && await userFromToken(token).catch(()=>null)) || (guest.length>=16?'guest:'+guest:null);
+}
+async function board(key,uid){
+  const entries=Object.entries(await hgetall(key));
+  return entries.sort(([,a],[,b])=>a.tries-b.tries||a.ms-b.ms)
+    .slice(0,50).map(([id,{name,tries,ms}])=>({name,tries,ms,me:id===uid}));
+}
+
 export default async function handler(req,res) {
   const fail=(status=400)=>send(res,status,{error:true});
   if(req.method!=='POST')return fail(405);
@@ -12,8 +27,14 @@ export default async function handler(req,res) {
     const b=await readBody(req);
     let {action,id,token,lang,mode}=b;
     const ok=data=>send(res,200,data);
-    if(action==='new'||action==='join'){
+    if(['new','join','board'].includes(action)){
       if(!['de','en','fr','it','nl','es'].includes(lang))return fail();
+      const day=today();
+      if(action==='board'){
+        const puzzle=await currentPuzzle(lang);
+        if(!puzzle)return ok({board:[]});
+        return ok({board:await board(boardKey(puzzle,day),await playerId(req))});
+      }
       let room;
       if(action==='join'){
         id=String(id).trim().toUpperCase();
@@ -32,7 +53,7 @@ export default async function handler(req,res) {
           data = await makePuzzle(lang, '', [...daily.answers, ...(previous?.answers || [])]);
         }
         id=mode==='friends'?randomInt(36**5,36**6).toString(36).toUpperCase():randomUUID();
-        room={...data,mode,started:mode==='friends'?0:Date.now()};
+        room={...data,mode,day,uid:mode==='daily'?await playerId(req):null,started:mode==='friends'?0:Date.now()};
         if(await getJson('guess:'+id))return fail(409);
         await setJson('guess:'+id,room,ttl);
       }
@@ -78,7 +99,17 @@ export default async function handler(req,res) {
       const correct=room.answers.some(a=>norm(a)===input);
       if(correct){me.done=true;me.ms=Date.now()-room.started;}
       await hset('gp:'+id,token,me,ttl);
-      return ok({correct,tries:me.tries,...(correct?{answer:room.answers[0],ms:me.ms}:{})});
+      let ranking;
+      if(correct && room.mode==='daily' && room.uid){
+        // Keep only the first solve, including when two tabs finish at once.
+        const key=boardKey(room,room.day);
+        try {
+          const result=await firstJson('first:'+key+':'+room.uid,{name:me.name,tries:me.tries,ms:me.ms},172800);
+          await hset(key,room.uid,result,172800);
+          ranking=await board(key,room.uid);
+        } catch { /* A ranking outage must not swallow a correct answer. */ }
+      }
+      return ok({correct,board:ranking,tries:me.tries,...(correct?{answer:room.answers[0],ms:me.ms}:{})});
     }
     return fail();
   }catch{return fail(502)}

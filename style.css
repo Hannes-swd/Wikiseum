@@ -577,8 +577,6 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 @media (pointer:coarse) { #guess-bar { bottom:auto; top:64px; left:14px; transform:none; } }
 .start-panel:has(#view-home:not(.hidden)) .modes { margin-top:24px; }
 .start-panel:has(#view-home:not(.hidden)) .start-foot { padding-top:14px; }
-.puzzle-answer { margin: 14px 0; font-size: 14px; }
-.puzzle-answer summary { cursor: pointer; font-weight: 600; }
 
 
 /* Admin */
@@ -619,4 +617,16 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 }
 @media (max-width: 1320px) {
   #start:has(#view-admin:not(.hidden)) #start-caption { display: none; }
+}
+
+#guess-content .sug-list { position: static; flex: none; max-height: min(36dvh, 300px); overflow-y: auto; overscroll-behavior: contain; }
+
+.mystery-word { display:inline-block; font-family:Consolas,monospace; letter-spacing:0; }
+.guess-ranking .board { table-layout:fixed; }
+.guess-ranking th:first-child { width: 9%; }
+.guess-ranking th:nth-child(3), .guess-ranking th:last-child { width: 25%; }
+.guess-ranking .board .empty td { width:auto; }
+@media (max-width:420px) {
+  .guess-ranking .board th { font-size:10px; letter-spacing:0; }
+  .guess-ranking .board td { font-size:12px; }
 }

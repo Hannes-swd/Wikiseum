@@ -66,7 +66,8 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   const lazies = [];
   const animated = [];   // Objekte mit Hover-Animation
   const portals = [];
-  let mysterySign = null, shuffleTimer = 0;
+  const animatedLabels = new Set();
+  let shuffleTimer = 0;
   const occluders = [];   // Wände/Böden: verdecken Exponate beim Zielen
   const { rooms, owner, doors, rng } = layout;
   const key = (x, z) => x + ',' + z;
@@ -307,8 +308,8 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
     label.position.set(0, 3.6, 0.02);
     root.add(label);
     place(root, slot, 0, 0.0);
-    if (back && ex.title === '?') {
-      mysterySign = label;
+    if (back && article.puzzle) {
+
       lazy(label, () => mysteryLabel(tr('backTo'), room.dark, renderer), slot.x, slot.z);
     } else lazy(label, () => labelTexture(ex.title, {
       kicker: back ? tr('backTo') : '', kickerColor: room.dark ? '#b0b0b5' : '#6a6a70',
@@ -696,9 +697,11 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
   let hovered = null;
   function update(dt, t) {
     timeU.value = t;
-    if ((mysteryCard || mysterySign?.material.map) && (shuffleTimer -= dt) <= 0) {
+    if ((mysteryCard || animatedLabels.size) && (shuffleTimer -= dt) <= 0) {
       mysteryCard?.userData.shuffle();
-      mysterySign?.material.map?.userData.shuffle();
+      for (const L of animatedLabels) {
+        if (!world.player || Math.hypot(L.x-world.player.x,L.z-world.player.z) < 22) L.tex.userData.shuffle();
+      }
       shuffleTimer = 0.065;
     }
     flushReady();
@@ -739,11 +742,13 @@ export function buildWorld(layout, article, { renderer, backTitle, models }) {
         if (!L.tex && d < LAZY_NEAR && budget > 0) {
           budget--;
           L.tex = L.make();
+          if (L.tex.userData.shuffle) animatedLabels.add(L);
           L.mesh.material.map = L.tex;
           L.mesh.material.color.set(0xffffff);
           L.mesh.material.opacity = 1;
           L.mesh.material.needsUpdate = true;
         } else if (L.tex && d > LAZY_FAR) {
+          animatedLabels.delete(L);
           L.tex.dispose();
           L.tex = null;
           L.mesh.material.map = null;

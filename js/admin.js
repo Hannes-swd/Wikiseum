@@ -63,10 +63,13 @@ export function createAdmin({ account, toast, onAdminChange }) {
       const q = input.value.trim();
       if (!q || picked[key]?.title === q) return;
       const p = await pageInfo(lang, q).catch(() => null);
-      if (input.value.trim() !== q) return;
+      if (!input.isConnected || input.disabled || input.value.trim() !== q) return;
       if (p && !p.missing) { input.value = p.title; pickedBox(box, key, p); } else pickedBox(box, key, null, q);
     });
-    // aktuelle Strecke gleich als Karte zeigen
+    showCurrent(box, key, lang, input);
+  }
+
+  function showCurrent(box, key, lang, input) {
     const initial = input.value;
     if (initial) {
       pickedBox(box, key, {title: initial});
@@ -81,13 +84,15 @@ export function createAdmin({ account, toast, onAdminChange }) {
   const adminView = $('view-admin');
   const tabs = [...adminView.querySelectorAll('[role="tab"]')];
   function selectTab(selected) {
-    if (selected.id !== 'tab-puzzle') concealAnswer();
+
     for (const tab of tabs) {
       const active = selected === tab;
       tab.setAttribute('aria-selected', String(active));
       tab.tabIndex = active ? 0 : -1;
       $(tab.getAttribute('aria-controls')).classList.toggle('hidden', !active);
     }
+    if (selected.id !== 'tab-puzzle') concealAnswer();
+    else if (!$('admin-puzzle').firstElementChild) renderPuzzle();
   }
   tabs.forEach((tab, i) => {
     tab.onclick = () => selectTab(tab);
@@ -110,17 +115,15 @@ export function createAdmin({ account, toast, onAdminChange }) {
   }, true);
 
   function concealAnswer() {
-    const details = $('admin-puzzle').querySelector('.puzzle-answer');
-    if (details) {
-      details.open = false;
-      details.querySelector('.picked').textContent = '';
-    }
+    $('admin-puzzle').replaceChildren();
+    delete picked.puzzle;
   }
   new MutationObserver(() => {
     if (adminView.classList.contains('hidden')) concealAnswer();
   }).observe(adminView, {attributes:true, attributeFilter:['class']});
 
   function renderPuzzle() {
+    if (!admin || adminView.classList.contains('hidden') || $('panel-puzzle').classList.contains('hidden')) return;
     const lang = getLang();
     const box = $('admin-puzzle');
     const words = {
@@ -136,42 +139,40 @@ export function createAdmin({ account, toast, onAdminChange }) {
     box.innerHTML = `
       <h4>Guess the Wiki <small>${heading} · ${lang.toUpperCase()}</small></h4>
       <p class="acc-note">${hint}</p>
-      <details class="puzzle-answer">
-        <summary>${solutionLabel[lang] || solutionLabel.en}</summary>
-        <div class="picked" aria-live="polite"></div>
-      </details>
-      <div class="route-fields"><label class="field"><span>${search}</span>
-        <div class="field-wrap"><input class="ar-puzzle" autocomplete="off" spellcheck="false">
-        <ul class="sug-list hidden ar-puzzle-sug"></ul></div><div class="picked ar-puzzle-picked"></div>
+      <div class="route-fields"><label class="field"><span>${solutionLabel[lang] || solutionLabel.en}</span>
+        <div class="field-wrap"><input class="ar-puzzle" placeholder="${search}" autocomplete="off" spellcheck="false">
+        <ul class="sug-list ar-puzzle-sug"></ul></div><div class="picked ar-puzzle-picked"></div>
       </label></div>
       <div class="actions"><button type="button" class="resume ar-save">${esc(t('save'))}</button>
         <button type="button" class="text-btn ar-random">${roll}</button></div>
       <p class="acc-note puzzle-note" role="status"></p>`;
-    const details = box.querySelector('.puzzle-answer');
-    const answer = details.querySelector('.picked');
-    let revision = 0;
-    details.ontoggle = async () => {
-      const current = ++revision;
-      answer.textContent = '';
-      if (!details.open || !admin || adminView.classList.contains('hidden')) return;
-      answer.textContent = t('checking');
-      try {
-        const d = await call('guessAnswer', {lang});
-        if (current === revision && details.open && admin && getLang() === lang && !adminView.classList.contains('hidden')) {
-          answer.innerHTML = pageRow({title: d.answer});
-          const page = await pageInfo(lang, d.answer).catch(() => null);
-          if (page && current === revision && details.open && details.isConnected && admin && getLang() === lang) {
-            answer.innerHTML = pageRow({...page, title: d.answer});
-          }
-        }
-      } catch (e) {
-        if (current === revision && details.open) answer.textContent = e.message;
-      }
-    };
     wireField(box, 'puzzle', lang);
     const input = box.querySelector('.ar-puzzle');
     const status = box.querySelector('.puzzle-note');
     const buttons = box.querySelectorAll('.actions button');
+    function busy(value) {
+      buttons.forEach(b => b.disabled = value);
+      input.disabled = value;
+    }
+    async function loadAnswer(message = '') {
+      busy(true);
+      status.textContent = t('checking');
+      input.value = '';
+      pickedBox(box, 'puzzle', null);
+      try {
+        const {answer} = await call('guessAnswer', {lang});
+        if (!input.isConnected || !admin || getLang() !== lang) return;
+        input.value = answer;
+        showCurrent(box, 'puzzle', lang, input);
+        status.textContent = message;
+      } catch (e) {
+        status.textContent = e.message;
+      } finally {
+        busy(false);
+      }
+    }
+    loadAnswer();
+    input.addEventListener('input', () => { status.textContent = ''; });
     async function update(random) {
       const title = input.value.trim();
       if (!random && (!title || picked.puzzle?.title !== title)) {
@@ -179,21 +180,14 @@ export function createAdmin({ account, toast, onAdminChange }) {
         return;
       }
       status.textContent = t('checking');
-      concealAnswer();
-      details.hidden = true;
-      buttons.forEach(b => b.disabled = true);
-      input.disabled = true;
+      busy(true);
       try {
         await call(random ? 'guessRandom' : 'guessSet', {lang, title: random ? '' : title});
-        status.textContent = saved;
-        input.value = '';
-        if (box.contains(input)) pickedBox(box, 'puzzle', null);
+        if (input.isConnected && admin && getLang() === lang) await loadAnswer(saved);
       } catch (e) {
         status.textContent = e.message === t('err.server') ? invalid : e.message;
       } finally {
-        details.hidden = false;
-        buttons.forEach(b => b.disabled = false);
-        input.disabled = false;
+        busy(false);
       }
     }
     box.querySelector('.ar-save').onclick = () => update(false);
@@ -208,8 +202,8 @@ export function createAdmin({ account, toast, onAdminChange }) {
       <div class="admin-route">
         <h4>${esc(t('routeAll'))} <small>${r.custom ? esc(t('routeCustom')) : esc(t('routeAuto'))}</small></h4>
         <div class="route-fields">
-          <label class="field"><span>${esc(t('start'))}</span><div class="field-wrap"><input class="ar-start" value="${esc(r.start)}" autocomplete="off" spellcheck="false" /><ul class="sug-list hidden ar-start-sug"></ul></div><div class="picked ar-start-picked"></div></label>
-          <label class="field"><span>${esc(t('target'))}</span><div class="field-wrap"><input class="ar-target" value="${esc(r.target)}" autocomplete="off" spellcheck="false" /><ul class="sug-list hidden ar-target-sug"></ul></div><div class="picked ar-target-picked"></div></label>
+          <label class="field"><span>${esc(t('start'))}</span><div class="field-wrap"><input class="ar-start" value="${esc(r.start)}" autocomplete="off" spellcheck="false" /><ul class="sug-list ar-start-sug"></ul></div><div class="picked ar-start-picked"></div></label>
+          <label class="field"><span>${esc(t('target'))}</span><div class="field-wrap"><input class="ar-target" value="${esc(r.target)}" autocomplete="off" spellcheck="false" /><ul class="sug-list ar-target-sug"></ul></div><div class="picked ar-target-picked"></div></label>
         </div>
         <p class="acc-note">${esc(t('routeAllNote', { start: r.en.start, target: r.en.target }))}</p>
         <div class="actions">

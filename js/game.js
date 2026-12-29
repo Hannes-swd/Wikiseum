@@ -531,6 +531,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
   }
 
   return {
+    runHeaders,
     arrive,
     abort,
     // Mitläufer, die noch unterwegs sind (zum Wechseln beim Zuschauen)
