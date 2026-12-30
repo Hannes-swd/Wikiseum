@@ -24,6 +24,70 @@ const plural = (n) => portalsText(n);
 const STAR = '<span class="admin-star" title="Admin">★</span> ';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+const who = (name, admin) => `${admin ? STAR : ''}${esc(name)}`;
+
+export function renderPlayers(list, players) {
+  list.innerHTML=players.map(p=>{
+    const role=p.me ? t('you')+(p.host?', '+t('host'):'') : t(p.host?'host':'present');
+    return `<li><span>${who(p.name,p.admin)}</span><small>${esc(role)}</small></li>`;
+  }).join('');
+}
+export function renderRanking(tbody, rows, metric, pending=[]) {
+  tbody.innerHTML=rows.map((p,i)=>`<tr${p.me?' class="me"':''}><td>${i+1}</td><td>${who(p.name,p.admin)}</td><td>${esc(p[metric])}</td><td>${fmtTime(p.ms)}</td></tr>`).join('')
+    + pending.map(p=>`<tr class="pending-player"><td>–</td><td>${who(p.name,p.admin)}</td><td>${esc(p[metric] ?? 0)}</td><td>…</td></tr>`).join('');
+}
+export function showInvite(input,code){
+  const row=input.closest('.code-row');
+  input.value=code;
+  row.classList.add('invited');
+  const label=document.createElement('p');
+  label.className='invite-note mode-sub';
+  label.dataset.i18n='invited';
+  label.textContent=t('invited');
+  row.before(label);
+  const clear=()=>{row.classList.remove('invited');label.remove()};
+  row.closest('.mode-view').querySelector('[data-home]').addEventListener('click',clear,{once:true});
+  row.closest('.mode-view').querySelector('.mode-pick').addEventListener('click',clear,{once:true});
+  input.addEventListener('input',clear,{once:true});
+}
+
+export function bindCode(box, toast, mode) {
+  const button=box.querySelector('.lobby-code'), eye=box.querySelector('.eye');
+  let code='', shown=false;
+  function paint(){
+    button.querySelector('span').textContent=shown?code:'•'.repeat(code.length);
+    eye.classList.toggle('masked',!shown);
+    eye.title=t(shown?'hideCode':'showCode');
+    eye.setAttribute('aria-label',eye.title);
+  }
+  eye.onclick=()=>{shown=!shown;paint()};
+  const invite=document.createElement('button');
+  invite.type='button';
+  invite.className='invite-link';
+  invite.innerHTML=`<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14l4-4M7.5 10.5l-3 3a5 5 0 007 7l3-3M16.5 13.5l3-3a5 5 0 00-7-7l-3 3"/></svg><span data-i18n="inviteLink">${t('inviteLink')}</span>`;
+  button.closest('.acc-head').after(invite);
+  async function copy(target,text,message){
+    try { await navigator.clipboard.writeText(text); } catch {
+      const field=Object.assign(document.createElement('textarea'),{value:text,readOnly:true});
+      field.style.cssText='position:fixed;opacity:0;left:0;top:0';
+      document.body.append(field);
+      let copied=false;
+      try { field.select(); copied=document.execCommand('copy'); } catch {} finally { field.remove(); }
+      if(!copied){window.prompt(t(target===invite?'inviteLink':'copyCode'),text);return;}
+    }
+    target.classList.add('copied');
+    setTimeout(()=>target.classList.remove('copied'),1200);
+    toast(t(message),'ok');
+  }
+  button.onclick=()=>copy(button,code,'codeCopied');
+  invite.onclick=()=>{
+    const url=new URL(location.pathname,location.origin);
+    url.searchParams.set('join',mode+'-'+code);
+    return copy(invite,url.href,'inviteCopied');
+  };
+  return value=>{if(code!==value)shown=false;code=value;paint()};
+}
+
 /**
  * @param {object} o
  * @param {object} o.mp              Mehrspieler (Raumnachrichten)
@@ -36,31 +100,31 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
  * @param {(msg: string) => void} o.toast
  */
 export function createGame({ achievements, mp, account, getLang, enter, showStart, releaseMouse, toast, isAdmin = () => false, spectate = null }) {
-  // Name mit Admin-Stern (als HTML)
-  const who = (name, admin) => `${admin ? STAR : ''}${esc(name)}`;
+
+
   let run = null;   // laufender Lauf
   let room = null;  // Raum für den Wettlauf zu zweit
   let timer = 0;
   let seg = 'solo';
-  let codeShown = false;
-  $('lobby-eye').addEventListener('click', () => {
-    codeShown = !codeShown;
-    $('lobby-eye').classList.toggle('masked', !codeShown);
-    $('lobby-eye').title = codeShown ? t('hideCode') : t('showCode');
-    if (room) renderLobby();
-  });
-  $('lobby-code').addEventListener('click', async () => {
-    if (!room) return;
-    try { await navigator.clipboard.writeText(room.code); } catch {
-      const ta = Object.assign(document.createElement('textarea'), { value: room.code });
-      document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  const setCode = bindCode($('duo-lobby'), toast, 'race');
+  for (const view of document.querySelectorAll('.mode-view:has(.mode-help)')) {
+    const toggle=view.querySelector('.mode-help-toggle'), help=view.querySelector('.mode-help');
+    help.id=view.id+'-help';
+    toggle.setAttribute('aria-controls',help.id);
+    const set=open=>{help.hidden=!open; toggle.setAttribute('aria-expanded',String(open));};
+    toggle.onclick=()=>set(help.hidden);
+    view.querySelector('[data-home]').addEventListener('click',()=>set(false));
+  }
+  function translateHelp(){
+    const label=({de:'So spielst du',en:'How to play',it:'Come si gioca',fr:'Comment jouer',es:'Cómo jugar',nl:'Zo speel je'})[getLang()] || 'How to play';
+    for(const toggle of document.querySelectorAll('.mode-help-toggle')){
+      toggle.title=label;
+      toggle.setAttribute('aria-label',label);
+      $(toggle.getAttribute('aria-controls')).querySelector('strong').textContent=label;
     }
-    $('lobby-code').classList.add('copied');
-    setTimeout(() => $('lobby-code').classList.remove('copied'), 1200);
-    toast(t('codeCopied'), 'ok');
-  });
+  }
+  translateHelp();
 
-  // ---------- Ansichten im Startmenü ----------
   function showView(name) {
     for (const v of ['home', 'race', 'daily', 'guess', 'admin', 'ach']) $(`view-${v}`).classList.toggle('hidden', v !== name);
     $('start').querySelector('.start-panel').scrollTop = 0;
@@ -120,6 +184,13 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     box.classList.add('wrong');
     box.innerHTML = `<div class="page-row"><span class="ph">?</span><span class="pr-text"><b>${esc(t('notPageCard', { q }))}</b><small>${esc(t('pickSuggestion'))}</small></span></div>`;
   }
+  async function routeMatches(lang,q){
+    const hits=await searchPages(lang,q).catch(()=>null);
+    if(hits?.length)return hits;
+    // A failed prefix search does not mean that the article is missing.
+    const page=await pageInfo(lang,q);
+    return page?[page]:[];
+  }
   for (const id of ['race-start', 'race-target']) {
     attachSuggest($(id), { list: $(`${id}-sug`), getLang, onPick: (p) => showPicked(id, p) });
     $(id).addEventListener('input', () => { if (picked[id]?.title !== $(id).value) showPicked(id, null); });
@@ -127,7 +198,8 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     $(id).addEventListener('change', async () => {
       const q = $(id).value.trim();
       if (!q || picked[id]?.title === q) return;
-      const r = await searchPages(getLang(), q).catch(() => []);
+      const r = await routeMatches(getLang(), q).catch(() => null);
+      if (!r) return;
       if ($(id).value.trim() !== q) return;
       const exact = r.find((p) => p.title.toLowerCase() === q.toLowerCase()) || r[0];
       if (exact) { $(id).value = exact.title; showPicked(id, exact); } else showMissing(id, q);
@@ -155,18 +227,18 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
 
   // Start und Ziel auf echte Artikel auflösen (Weiterleitungen, Schreibweise)
   async function resolveRoute(lang) {
-    const s = $('race-start').value.trim(), t = $('race-target').value.trim();
-    if (!s || !t) { toast(t('needRoute')); return null; }
+    const s = $('race-start').value.trim(), targetInput = $('race-target').value.trim();
+    if (!s || !targetInput) { toast(t('needRoute')); return null; }
     const pick = async (id, q) => {
       if (picked[id]?.title === q) return (await loadArticle(lang, q)).title;
-      const r = await searchPages(lang, q).catch(() => []);
+      const r = await routeMatches(lang, q);
       const best = r.find((p) => p.title.toLowerCase() === q.toLowerCase()) || r[0];
       if (!best) { showMissing(id, q); throw new Error(t('notPage', { q })); }
       showPicked(id, best);
       return (await loadArticle(lang, best.title)).title;
     };
     try {
-      const [start, target] = await Promise.all([pick('race-start', s), pick('race-target', t)]);
+      const [start, target] = await Promise.all([pick('race-start', s), pick('race-target', targetInput)]);
       if (start === target) { toast(t('sameArticle')); return null; }
       $('race-start').value = start; $('race-target').value = target;
       return { start, target, lang };
@@ -215,12 +287,15 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     // Anmeldung ist freiwillig (nur für den Admin-Stern)
     const token = signedIn() ? await account().getToken().catch(() => null) : null;
     if (!mp.connected()) { toast(t('noServer')); return; }
+    $('race-duo').querySelector('.invite-note')?.remove();
+    $('duo-code').closest('.code-row').classList.remove('invited');
     room = { code, host, route, others: new Map(), joined: false };
     mp.sendRaw({ t: 'r-join', code, token, name: mp.me.name });
     renderLobby();
   }
   function leaveRoom() {
     if (!room) return;
+    lastResult=null;
     mp.sendRaw({ t: 'r-leave' });
     room = null;
   }
@@ -233,11 +308,9 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     document.querySelector('.route-fields').classList.toggle('hidden', inRoom);
     if (!inRoom) return;
     // Code verdeckt (z. B. beim Streamen); Auge zeigt ihn, Klick kopiert ihn
-    $('lobby-code-text').textContent = codeShown ? room.code : '•'.repeat(room.code.length);
+    setCode(room.code);
     $('lobby-route').textContent = room.route ? `${room.route.start} → ${room.route.target}` : t('waitRoute');
-    const players = [`<li>${who(mp.me.name, isAdmin())} <small>${t('you')}${room.host ? ', ' + t('host') : ''}</small></li>`]
-      .concat([...room.others.values()].map((o) => `<li>${o.admin ? STAR : ''}${esc(o.name)} <small>${o.host ? t('host') : t('present')}</small></li>`));
-    $('lobby-players').innerHTML = players.join('');
+    renderPlayers($('lobby-players'), [{name:mp.me.name,admin:isAdmin(),host:room.host,me:true},...room.others.values()]);
     const n = room.others.size;
     $('lobby-count').textContent = t('playersOf', { n: n + 1, max: 20 });
     $('lobby-note').textContent = !room.joined ? t('connecting')
@@ -269,6 +342,10 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
       const o = room.others.get(m.id);
       room.others.delete(m.id);
       if (o && run?.mode === 'duo') { run.opp.set(m.id, { ...(run.opp.get(m.id) || {}), name: o.name, admin: o.admin, left: true }); renderOpp(); }
+      if(lastResult?.mode==='duo' && lastResult.opp.has(m.id)){
+        lastResult.opp.get(m.id).left=true;
+        renderDuoResult(); renderWatch();
+      }
       renderLobby();
     } else if (m.t === 'r-msg') {
       const o = room.others.get(m.id) || { name: m.name };
@@ -382,7 +459,10 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
 
   // ---------- Lauf ----------
   function begin(r) {
-    run = { ...r, steps: [], path: [], t0: 0, started: false, opp: new Map() };
+    lastResult=null;
+    $('guess-bar').classList.add('hidden');
+    $('guess-pause').classList.add('hidden');
+    run = { ...r, steps: [], path: [], t0: 0, started: false, opp: new Map(r.mode==='duo' ? room.others : []) };
     $('rh-target').textContent = r.target;
     $('rh-time').textContent = '0:00.0';
     $('rh-portals').textContent = plural(0);
@@ -447,7 +527,8 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     const portals = r.steps.length;
     $('race-hud').classList.add('hidden');
     releaseMouse();
-    lastResult = { ...r, ms, portals };
+    lastResult = { ...r, ms:Math.round(ms), portals };
+    $('res-board').closest('table').parentElement.classList.toggle('group-ranking',r.mode==='duo');
     achievements?.unlock('race');
     if (ms < 120000) achievements?.unlock('fast');
     if (r.mode === 'daily') achievements?.unlock('daily');
@@ -496,8 +577,8 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     $('res-note').textContent = rows[0].me
       ? (waiting.length ? t('duoFirst', { names: waiting.length > 3 ? waiting.slice(0, 3).join(', ') + ' …' : waiting.join(', ') }) : t('duoWon'))
       : (rows.length > 2 ? t('duoPlace', { rank: rows.findIndex((r) => r.me) + 1, total: rows.length + waiting.length, name: rows[0].name }) : t('duoLost', { name: rows[0].name }));
-    $('res-board').innerHTML = rows.map((e, i) => `<tr${e.me ? ' class="me"' : ''}><td>${i + 1}</td><td>${who(e.name, e.admin)}</td><td>${e.portals}</td><td>${fmtTime(e.ms)}</td></tr>`).join('');
-    $('res-board-wrap').querySelector('.board-head').textContent = t('result');
+    renderRanking($('res-board'), rows, 'portals', [...lastResult.opp.values()].filter(o=>!o.done&&!o.left));
+    $('res-board-wrap').querySelector('.board-head').textContent = t('groupBoard');
     $('res-board-wrap').classList.remove('hidden');
   }
 
@@ -531,7 +612,18 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
   }
 
   return {
+    openInvite(code){
+      pickMode('duo');
+      showInvite($('duo-code'),code);
+    },
     runHeaders,
+    hasRanking:()=>!!lastResult && lastResult.mode!=='solo',
+    reopenResult(){
+      if(!lastResult)return;
+      releaseMouse();
+      $('result').classList.remove('hidden');
+      if(lastResult.mode==='duo'){renderDuoResult();renderWatch();}
+    },
     arrive,
     abort,
     // Mitläufer, die noch unterwegs sind (zum Wechseln beim Zuschauen)
@@ -544,6 +636,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     resultOpen: () => !$('result').classList.contains('hidden'),
     // beim Zurückkehren ins Startmenü: Ansicht passend halten
     onShowStart() {
+      lastResult=null;
       abort();
       $('result').classList.add('hidden');
       if (room) renderLobby();
@@ -551,6 +644,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     },
     refreshAccount() { updateDuoNote(); if (!$('view-daily').classList.contains('hidden')) loadDaily(); },
     refreshLang() {
+      translateHelp();
       paintModes();
       updateDuoNote();
       if (room) renderLobby();

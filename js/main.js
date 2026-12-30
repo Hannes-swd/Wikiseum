@@ -383,6 +383,29 @@ function setCaption(title) {
   if (state.article?.puzzle) animateMasks(el);
 }
 
+function openModeAction() {
+  if (state.busy || !$('detail').classList.contains('hidden') || !$('bigmap').classList.contains('hidden')) return;
+  if (guess.active) return guess.action();
+  if (!game.hasRanking() || spectate.id) return;
+  state.keys={}; state.paused=false;
+  game.reopenResult();
+  updateLockUi();
+}
+$('guess-action').onclick=$('guess-pause').onclick=openModeAction;
+$('res-stay').addEventListener('click',()=>{
+  if(game.hasRanking()){
+    const title=getLangForBoard();
+    $('guess-action').textContent=title+(isTouch?'':' · G');
+    $('guess-pause').textContent=title;
+    $('guess-score').textContent='';
+    $('guess-bar').classList.remove('hidden');
+    $('guess-pause').classList.remove('hidden');
+  }
+  resume();
+});
+function getLangForBoard(){
+  return $('lang').value==='de'?'Bestenliste':'Leaderboard';
+}
 function showStart() {
   guess.reset();
   document.exitPointerLock?.();
@@ -439,7 +462,7 @@ async function warmUp(world) {
 }
 
 async function travel(title, opts = {}) {
-  const puzzle = guess.active && !opts.backdrop;
+  const puzzle = guess.active && !guess.exploring && !opts.backdrop;
   const { push = true, fromHash = false, color = null, backdrop = false } = opts;
   if (state.busy) { if (!backdrop) state.pendingTravel = [title, opts]; return; }
   state.busy = true;
@@ -497,7 +520,7 @@ async function travel(title, opts = {}) {
       return;
     }
     state.attract = false;
-    if (!puzzle) mp.setWing(`${state.lang}|${article.title}`);
+    if (!guess.active) mp.setWing(`${state.lang}|${article.title}`);
     endWarp(color ? null : '#f4f3f0');
     hideIntro();
     radio.start();
@@ -509,7 +532,7 @@ async function travel(title, opts = {}) {
     state.wasLocked = false;
     state.paused = false;
     updateLockUi();
-    if (puzzle) { guess.arrived(); updateLockUi(); return; }
+    if (guess.active) { guess.arrived(); updateLockUi(); return; }
     game.arrive(article, { via: title, back: !!opts.back });
     if (!backdrop) { achievements.visit(state.lang, article.title); if (opts.color) achievements.unlock('portal1'); }
     if (!fromHash) {
@@ -608,9 +631,9 @@ document.addEventListener('mousemove', (e) => {
   state.pitch = Math.max(-1.4, Math.min(1.4, state.pitch));
 });
 document.addEventListener('keydown', (e) => {
-  if (guess.modal) return;
+  if (guess.modal || game.resultOpen()) return;
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-  if (guess.active && e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey) { e.preventDefault(); guess.action(); return; }
+  if ((guess.active || game.hasRanking()) && e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey) { e.preventDefault(); openModeAction(); return; }
   state.keys[e.code] = true;
   if (e.code === 'KeyT' && state.world && !state.attract && state.locked) { e.preventDefault(); openChat(); return; }
   // Zuschauen: mit Tasten bedienen, die Maus ist ja im Bild gefangen
@@ -1370,9 +1393,17 @@ function scheduleBackdrop(delay = BACKDROP_SECONDS * 1000) {
     scheduleBackdrop();
   }, delay);
 }
-// Beim Laden der Seite immer ins Hauptmenü, auch wenn in der Adresse ein Artikel steht
-if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+// Only accept invitations for the two supported friend modes.
+const entryUrl=new URL(location.href);
+const invitation=/^(race|guess)-([A-Z0-9]{4,6})$/i.exec(entryUrl.searchParams.get('join') || '');
+entryUrl.searchParams.delete('join');
+history.replaceState(null,'',entryUrl.pathname+entryUrl.search);
 showStart();
+if(invitation){
+  const [,mode,code]=invitation;
+  if(mode.toLowerCase()==='race')game.openInvite(code.toUpperCase());
+  else if(code.length===6)guess.openInvite(code.toUpperCase());
+}
 // Liste im Hintergrund holen; bis sie da ist, gilt die kleine Ersatzliste
 backdropList(state.lang);
 travel(pickBackdrop(), { push: false, backdrop: true }).then(() => scheduleBackdrop());

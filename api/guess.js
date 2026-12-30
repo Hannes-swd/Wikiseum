@@ -1,3 +1,4 @@
+import {isAdmin} from '../lib/admin.js';
 import {randomInt,randomUUID} from 'node:crypto';
 import {today} from '../lib/daily.js';
 import {bearer} from '../lib/http.js';
@@ -17,7 +18,7 @@ async function playerId(req){
 async function board(key,uid){
   const entries=Object.entries(await hgetall(key));
   return entries.sort(([,a],[,b])=>a.tries-b.tries||a.ms-b.ms)
-    .slice(0,50).map(([id,{name,tries,ms}])=>({name,tries,ms,me:id===uid}));
+    .slice(0,50).map(([id,{name,tries,ms,admin}])=>({name,tries,ms,admin:!!admin,me:id===uid}));
 }
 
 export default async function handler(req,res) {
@@ -35,6 +36,8 @@ export default async function handler(req,res) {
         if(!puzzle)return ok({board:[]});
         return ok({board:await board(boardKey(puzzle,day),await playerId(req))});
       }
+      const uid=await playerId(req);
+      const admin=uid && !uid.startsWith('guest:') ? await isAdmin(uid).catch(()=>false) : false;
       let room;
       if(action==='join'){
         id=String(id).trim().toUpperCase();
@@ -53,13 +56,13 @@ export default async function handler(req,res) {
           data = await makePuzzle(lang, '', [...daily.answers, ...(previous?.answers || [])]);
         }
         id=mode==='friends'?randomInt(36**5,36**6).toString(36).toUpperCase():randomUUID();
-        room={...data,mode,day,uid:mode==='daily'?await playerId(req):null,started:mode==='friends'?0:Date.now()};
+        room={...data,mode,day,uid:mode==='daily'?uid:null,started:mode==='friends'?0:Date.now()};
         if(await getJson('guess:'+id))return fail(409);
         await setJson('guess:'+id,room,ttl);
       }
       token=randomUUID();
       const host=action==='new';
-      await hset('gp:'+id,token,{name:String(b.name||'Gast').slice(0,24),host,tries:0},ttl);
+      await hset('gp:'+id,token,{name:String(b.name||'Gast').slice(0,24),host,admin,tries:0},ttl);
       return ok({id,token,host,mode:room.mode,lang:room.lang,started:room.started});
     }
     if(typeof token!=='string'||!/^[a-f0-9-]{36}$/.test(token)||typeof id!=='string'||!/^([A-Z0-9]{6}|[a-f0-9-]{36})$/.test(id))return fail();
@@ -71,7 +74,9 @@ export default async function handler(req,res) {
       await setJson('guess:'+id,room,ttl);
     }
     if(action==='status'||action==='start'){
-      const players=Object.values(await hgetall('gp:'+id));
+      const players=Object.entries(await hgetall('gp:'+id)).map(([key,p])=>({
+        name:p.name,host:p.host,admin:!!p.admin,me:key===token,done:!!p.done,tries:p.tries,ms:p.ms
+      }));
       return ok({started:room.started,players,hostPresent:players.some(p=>p.host)});
     }
     if(!room.started)return fail();
@@ -114,12 +119,12 @@ export default async function handler(req,res) {
         // Keep only the first solve, including when two tabs finish at once.
         const key=boardKey(room,room.day);
         try {
-          const result=await firstJson('first:'+key+':'+room.uid,{name:me.name,tries:me.tries,ms:me.ms},172800);
+          const result=await firstJson('first:'+key+':'+room.uid,{name:me.name,admin:!!me.admin,tries:me.tries,ms:me.ms},172800);
           await hset(key,room.uid,result,172800);
           ranking=await board(key,room.uid);
         } catch { /* A ranking outage must not swallow a correct answer. */ }
       }
-      return ok({correct,board:ranking,tries:me.tries,...(correct?{answer:room.answers[0],ms:me.ms}:{})});
+      return ok({correct,admin:!!me.admin,board:ranking,tries:me.tries,...(correct?{answer:room.answers[0],ms:me.ms}:{})});
     }
     return fail();
   }catch{return fail(502)}

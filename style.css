@@ -359,7 +359,7 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 .mode-tabs::after { content:""; position:absolute; z-index:-1; inset:3px auto 3px 3px; width:calc((100% - 6px)/3); border-radius:9px; background:#fffdf5; transform:translateX(calc(var(--pos) * 100%)); transition:transform .23s ease; }
 @media(prefers-reduced-motion:reduce){ .mode-art img.on {animation:none} .mode-tabs::after {transition:none} }
 .lobby-count { font-size: 12px; font-weight: 600; color: #77777d; margin: 8px 0 2px; }
-#lobby-players { max-height: 260px; overflow-y: auto; }
+.lobby-players { max-height: 260px; overflow-y: auto; }
 
 #toast.ok { background: rgba(17,17,19,0.92); }
 /* Erfolge */
@@ -524,7 +524,7 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
   & > .brand { font-size: clamp(32px, 4.7vh, 48px); }
   & > .mode-view { position:relative; margin-top:clamp(12px,2.4vh,24px); }
   & .back-link { position:absolute; right:0; top:0; }
-  & .mode-title { margin:0; font-size:28px; line-height:32px; padding-right:110px; }
+  & > .mode-title { margin:0; font-size:28px; line-height:32px; padding-right:110px; }
   & .mode-pick { margin:10px 0 0; }
   & .mode-art { height:clamp(150px,19vh,190px); }
   & .mode-art img { object-position:50% 30%; }
@@ -567,8 +567,6 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 .gw-error { color:#8b382b; margin:10px 0 0; font-size:14px; }
 .gw-error:empty,#guess-score:empty { display:none; }
 #guess-action { font:600 14px var(--font); cursor:pointer; background:#15151b; color:white; border:0; padding:12px; }
-#guess-list { margin:12px 0; padding:0; list-style:none; max-height:28vh; overflow:auto; }
-#guess-list li { padding:9px 10px 9px 0; border-bottom:1px solid #ddd; font-size:14px; }
 #guess-bar { position:absolute; left:50%; bottom:8%; transform:translateX(-50%); pointer-events:auto; text-align:center; }
 #guess-action { box-shadow:0 2px 10px #0003; padding-inline:20px; white-space:nowrap; }
 #guess-score { display:block; background:#fff; color:#15151b; padding:4px; border-radius:6px; margin-top:4px; }
@@ -631,12 +629,32 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
   .guess-ranking .board td { font-size:12px; }
 }
 
-.guess-heading { display:flex; align-items:center; gap:9px; margin-right:100px; }
-#view-guess .guess-heading .mode-title { padding:0; font-size:clamp(18px, 6vw, 28px); }
-#guess-help-toggle {
+.mode-heading { display:flex; align-items:center; gap:9px; margin-right:100px; }
+:is(#view-guess,#view-race,#view-daily) .mode-heading .mode-title { margin:0; line-height:32px; padding:0; font-size:clamp(18px, 6vw, 28px); }
+.mode-help-toggle {
   flex:none; width:28px; height:28px; border:1px solid #d6d5d2; border-radius:50%;
   background:#fff; color:#44444a; font:700 15px var(--font); padding:0; cursor:pointer;
 }
-#guess-help-toggle:is(:hover,[aria-expanded="true"]) { color:#fff; background:#111; border-color:#111; }
-#guess-help { margin-top:12px; padding:14px 16px; background:#e6e5e1; border-radius:12px; font-size:14px; line-height:1.45; }
-#guess-help p { margin:4px 0 0; color:#55555b; }
+.mode-help-toggle:is(:hover,[aria-expanded="true"]) { color:#fff; background:#111; border-color:#111; }
+.mode-help { margin-top:12px; padding:14px 16px; background:#e6e5e1; border-radius:12px; font-size:14px; line-height:1.45; }
+.mode-help p { margin:4px 0 0; color:#55555b; }
+
+.lobby-players li > span { min-width:0; }
+.lobby-players .admin-star, .board .admin-star { margin-right:4px; }
+.group-ranking { flex:none; max-height: min(36dvh, 360px); overflow:auto; margin:0; }
+.group-ranking th { position:sticky; top:0; background:#f1f0ee; }
+.group-ranking .board { table-layout:fixed; }
+.group-ranking th:first-child { width:9%; }
+.group-ranking th:nth-child(n+3) { width:25%; }
+#guess-content .result-wiki { display:inline-block; margin-top:12px; font-size:14px; align-self:flex-start; }
+
+@media(max-width:390px){.group-ranking th {font-size:10px;letter-spacing:0} .group-ranking td {font-size:12px}}
+
+.group-ranking .pending-player td {color:#76767b;font-weight:400;}
+
+.invite-link { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:10px 12px; margin-top:12px; background:white; border:1px solid #d9d8d4; border-radius:10px; color:#111; font:600 14px var(--font); cursor:pointer; }
+.invite-link:hover { border-color:#111; }
+.invite-link.copied { color:#197648; border-color:currentColor; }
+#view-race:has(.invited) .route-fields,
+:is(#race-duo,#guess-menu):has(.invited) > :is(.or,.resume,.acc-note:not(.gw-error),.mode-sub:not(.invite-note)) { display:none; }
+.invite-note { margin:16px 0 12px; }

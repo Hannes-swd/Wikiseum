@@ -19,7 +19,7 @@ let step = -1;
 let box = null;
 
 function startVisible() {
-  return !$('start').classList.contains('hidden');
+  return !$('start').classList.contains('hidden') && !$('view-home').classList.contains('hidden');
 }
 
 function place() {

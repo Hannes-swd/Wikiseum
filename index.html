@@ -84,23 +84,23 @@
       <!-- Wettlauf -->
       <div id="view-guess" class="view mode-view hidden">
         <button type="button" class="back-link" data-home><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="back">Zurück</span></button>
-        <div class="guess-heading">
+        <div class="mode-heading">
           <h2 class="mode-title">Guess the Wiki</h2>
-          <button type="button" id="guess-help-toggle" aria-controls="guess-help" aria-expanded="false" aria-label="So spielst du">?</button>
+          <button type="button" class="mode-help-toggle" aria-expanded="false">?</button>
         </div>
-        <div id="guess-help" hidden>
-          <strong>So spielst du</strong>
-          <p></p>
-        </div>
+        <div class="mode-help" hidden><strong></strong><p></p></div>
         <div class="mode-pick"></div>
         <div id="guess-menu"></div>
       </div>
 
       <div id="view-race" class="view mode-view hidden">
         <button type="button" class="back-link" data-home><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="back">Zurück</span></button>
-        <h2 class="mode-title" data-i18n="race">Wettlauf</h2>
+        <div class="mode-heading">
+          <h2 class="mode-title" data-i18n="race">Wettlauf</h2>
+          <button type="button" class="mode-help-toggle" aria-expanded="false">?</button>
+        </div>
+        <div class="mode-help" hidden><strong></strong><p data-i18n="raceSub"></p></div>
         <div class="mode-pick"></div>
-        <p class="mode-sub" data-i18n="raceSub">Finde den Weg vom Start zum Ziel, nur über Portale und Links. Gezählt werden Zeit und Portale.</p>
         <div class="route-fields">
           <div class="field-wrap">
             <label class="field"><span data-i18n="start">Start</span><input id="race-start" data-i18n-ph="startPh" autocomplete="off" spellcheck="false" placeholder="z. B. Kaffee" /></label>
@@ -173,7 +173,11 @@
       <!-- Tages-Speedrun -->
       <div id="view-daily" class="view mode-view hidden">
         <button type="button" class="back-link" data-home><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="back">Zurück</span></button>
-        <h2 class="mode-title" data-i18n="race">Wettlauf</h2>
+        <div class="mode-heading">
+          <h2 class="mode-title" data-i18n="race">Wettlauf</h2>
+          <button type="button" class="mode-help-toggle" aria-expanded="false">?</button>
+        </div>
+        <div class="mode-help" hidden><strong></strong><p data-i18n="raceSub"></p></div>
         <div class="mode-pick"></div>
 
         <p id="daily-date" class="mode-sub"></p>
@@ -292,7 +296,7 @@
       <p id="res-note" class="acc-note"></p>
       <div id="res-board-wrap" class="hidden">
         <div class="dir-head board-head" data-i18n="boardToday">Bestenliste heute</div>
-        <table class="board"><thead><tr><th>#</th><th data-i18n="name">Name</th><th data-i18n="colPortals">Portale</th><th data-i18n="colTime">Zeit</th></tr></thead><tbody id="res-board"></tbody></table>
+        <div><table class="board"><thead><tr><th>#</th><th data-i18n="name">Name</th><th data-i18n="colPortals">Portale</th><th data-i18n="colTime">Zeit</th></tr></thead><tbody id="res-board"></tbody></table></div>
       </div>
       <div class="dir-head board-head" data-i18n="yourPath">Dein Weg</div>
       <ol id="res-path" class="res-path"></ol>

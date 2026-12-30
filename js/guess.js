@@ -1,5 +1,5 @@
 import {mask} from './mystery.js';
-import {fmtTime} from './game.js';
+import {fmtTime,renderPlayers,renderRanking,bindCode,showInvite} from './game.js';
 import { attachSuggest, showPages } from './suggest.js';
 import { createModePicker } from './mode-picker.js';
 import { t } from './i18n.js';
@@ -8,6 +8,7 @@ const $=id=>document.getElementById(id);
 const tr=(de,en)=>getLang()==='de'?de:en;
 export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,toast}){
   let session=null,mode='daily',timer,active=false,pending=false,stage='',root=null;
+  let solved=null, roster=[], exploring=false;
   const dialog=$('guess-box'),menu=$('guess-menu'),picker=$('view-guess').querySelector('.mode-pick');
   const paint=createModePicker(picker);
   let body=menu;
@@ -17,26 +18,31 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     if(id&&!pending){mode=id==='duo'?'friends':id;setup()}
   });
   $('view-guess').querySelector('[data-home]').addEventListener('click',reset);
-  onLangChange(()=>{if(stage==='setup')setup()});
+  onLangChange(()=>{
+    if(stage!=='setup')return;
+    const input=$('gw-code-input');
+    const invited=input?.closest('.invited');
+    setup();
+    if(input && $('gw-code-input')){
+      if(invited)showInvite($('gw-code-input'),input.value);
+      else $('gw-code-input').value=input.value;
+    }
+  });
   const label=()=>{$('guess-teaser').textContent=tr('Erkunde ein unbekanntes Museum und errate den Artikel.','Explore a mystery museum and guess the article.')};
   label();onLangChange(label);
-  const help=$('guess-help'), toggle=$('guess-help-toggle');
+  const help=$('view-guess').querySelector('.mode-help'), toggle=$('view-guess').querySelector('.mode-help-toggle');
   function setHelp(open){
     help.hidden=!open;
     toggle.setAttribute('aria-expanded',String(open));
   }
   function translateHelp(){
-    const title=tr('So spielst du','How to play');
-    toggle.setAttribute('aria-label',title);
-    toggle.title=title;
-    help.querySelector('strong').textContent=title;
     help.querySelector('p').textContent=tr(
       'Errate, welchen Wikipedia-Artikel dein Startraum zeigt. Lies die Tafeln und folge den Portalen für weitere Hinweise. Mit „Zum Rätsel“ kommst du zurück. Wähle dort „Raten“, um deinen Tipp abzugeben.',
       'Guess the Wikipedia article in your starting room. Read the exhibits and follow portals for clues. Select “Return to puzzle” to go back, then “Guess” to submit your answer.'
     );
   }
   translateHelp();onLangChange(translateHelp);
-  toggle.onclick=()=>setHelp(help.hidden);
+
   const button=(act,txt,cls='')=>`<button type="button" class="${cls}" data-action="${act}">${txt}</button>`;
   const error=()=>tr('Das hat nicht geklappt. Versuch es erneut.','Please try again.');
   function panel(name,html){
@@ -53,7 +59,7 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     }
   }
   async function api(action,data={},s=session){
-    const headers=action==='board'||(action==='new'&&data.mode==='daily')?await game.runHeaders():{'Content-Type':'application/json'};
+    const headers=['board','new','join'].includes(action)?await game.runHeaders():{'Content-Type':'application/json'};
     const res=await fetch('/api/guess',{method:'POST',headers,body:JSON.stringify({action,id:s?.id,token:s?.token,...data})});
     if(!res.ok)throw Error(res.status===429?tr('Warte kurz.','Wait a moment.'):res.status===404||res.status===409?tr('Raum nicht gefunden, voll oder schon gestartet.','Room unavailable or already started.'):error());
     return res.json();
@@ -67,16 +73,7 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     tip.className='acc-note';
     tip.textContent=tr('Deine erste Lösung zählt. Weniger Versuche gewinnen, bei Gleichstand die schnellere Zeit.','Your first solve counts. Fewest guesses wins, then fastest time.');
     container.append(tip);
-    rows.forEach((entry,index)=>{
-      const row=document.createElement('tr');
-      if(entry.me)row.className='me';
-      for(const value of [index+1,entry.name,entry.tries,fmtTime(entry.ms)]){
-        const cell=document.createElement('td');
-        cell.textContent=value;
-        row.append(cell);
-      }
-      list.append(row);
-    });
+    if(rows.length)renderRanking(list,rows,'tries');
   }
   function setup(){
     const daily=mode==='daily',friends=mode==='friends';
@@ -99,7 +96,8 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
   function reset(){
     setHelp(false);
     clearInterval(timer);
-    if(session?.mode==='friends'&&stage!=='won')api('leave').catch(()=>{});
+    if(session?.mode==='friends'&&!solved)api('leave').catch(()=>{});
+    solved=null;roster=[];exploring=false;
     session=null;active=false;root=null;stage='';
     closePanel();state.skipPause=false;
     $('guess-bar').classList.add('hidden');
@@ -113,13 +111,13 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     travel('?',{push:false});
   }
   function players(list){
-    const ul=$('guess-list');
-    if(ul)ul.replaceChildren(...list.sort((a,b)=>(a.ms||Infinity)-(b.ms||Infinity)).map(p=>{
-      const li=document.createElement('li');
-      li.textContent=(p.host?'★ ':'')+p.name+(p.done?' · '+(p.ms/1000).toFixed(1)+' s':'');
-      return li;
-    }));
-    if($('gw-count'))$('gw-count').textContent=list.length+' / 20';
+    roster=list;
+    if(stage==='lobby'){
+      renderPlayers($('guess-list'), [...list].sort((a,b)=>Number(b.me)-Number(a.me)));
+      $('gw-note').textContent=session.host ? (list.length>1?t('lobbyAllHere',{n:list.length}):t('lobbyGiveCode',{code:''})) : t('lobbyHostStarts');
+    }
+    if(stage==='won' && solved) updateGroupBoard();
+    if($('gw-count'))$('gw-count').textContent=t('playersOf',{n:list.length,max:20});
     if($('gw-start'))$('gw-start').disabled=list.length<2;
     $('guess-score').textContent=tr('Gelöst ','Solved ')+list.filter(p=>p.done).length+'/'+list.length;
   }
@@ -131,21 +129,28 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
       const data=await api('status');
       if(current!==session)return;
       players(data.players);
-      if(!data.started&&!data.hostPresent)body.querySelector('.gw-error').textContent=tr('Gastgeber hat den Raum verlassen.','The host has left.');
+      if(stage==='lobby'&&!data.started&&!data.hostPresent)body.querySelector('.gw-error').textContent=tr('Gastgeber hat den Raum verlassen.','The host has left.');
       if(data.started&&!active)start();
     }catch{if(session===current&&stage==='lobby')body.querySelector('.gw-error').textContent=error()}
     finally{polling=false}
   }
   function lobby(){
     setHelp(false);
-    panel('lobby',`<p>${tr('Raumcode','Room code')}</p><h2 class="gw-code route-show"></h2><p>${tr('Spieler','Players')} <b id="gw-count"></b></p><ul id="guess-list"></ul>
-    ${session.host?'<button id="gw-start" class="resume" data-action="start" disabled>'+tr('Gemeinsam starten','Start together')+'</button>':'<p>'+tr('Warte auf den Start …','Waiting for host …')+'</p>'}
-    ${button('close',tr('Raum verlassen','Leave room'),'link-btn')}`);
-    body.querySelector('.gw-code').textContent=session.id;
+    panel('lobby',`<div class="lobby">
+      <div class="dir-head acc-head"><span>${t('room')}</span></div>
+      <div id="gw-count" class="lobby-count"></div>
+      <ul class="lobby-players" id="guess-list"></ul>
+      <p class="acc-note" id="gw-note"></p>
+      ${session.host?'<button id="gw-start" class="resume" data-action="start" disabled>'+t('go')+'</button>':''}
+      ${button('close',t('leaveRoom'),'link-btn')}</div>`);
+    const code=$('duo-lobby').querySelector('.code-box').cloneNode(true);
+    code.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+    body.querySelector('.acc-head').append(code);
+    bindCode(body,toast,'guess')(session.id);
     poll();timer=setInterval(poll,1800);
   }
   function arrived(){
-    const title=state.article.title==='?'?tr('Raten','Guess'):tr('Zum Rätsel','Return to puzzle');
+    const title=solved?(session.mode==='solo'?t('result'):tr('Bestenliste','Leaderboard')):state.article.title==='?'?tr('Raten','Guess'):tr('Zum Rätsel','Return to puzzle');
     $('guess-action').textContent=title+(matchMedia('(pointer:coarse)').matches?'':' · G');
     $('guess-pause').textContent=title;
     $('guess-bar').classList.remove('hidden');
@@ -163,8 +168,41 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     for(const section of sections.slice(1))section.parent=sections[0];
     return {puzzle:true,title:data.title,displayTitle:data.title==='?'?sections[0].title:data.title,lang:s.lang,sections};
   }
+  function updateGroupBoard(){
+    const rows=roster.filter(p=>p.done && !p.me);
+    rows.push({me:true,name:mp.me.name,admin:solved.admin,ms:solved.ms,tries:solved.tries});
+    rows.sort((a,b)=>a.ms-b.ms || a.tries-b.tries);
+    renderRanking(body.querySelector('.group-ranking tbody'),rows,'tries',roster.filter(p=>!p.me&&!p.done));
+    body.querySelector('.acc-note').textContent=tr('Gelöst ','Solved ')+rows.length+'/'+Math.max(rows.length,roster.length);
+  }
+  function showResult(){
+    const friends=session.mode==='friends';
+    panel('won',`<div class="pause-kicker">${tr('Richtig!','Correct!')}</div>
+      <div class="pause-title"></div>
+      <div class="res-stats">
+        <div><span>${fmtTime(solved.ms)}</span><small>${t('time')}</small></div>
+        <div><span>${solved.tries}</span><small>${tr('Versuche','Attempts')}</small></div>
+      </div>
+      ${friends?`<p class="acc-note"></p><div class="dir-head board-head">${t('groupBoard')}</div>
+        <div class="group-ranking"><table class="board"><thead><tr><th>#</th><th>${t('name')}</th><th>${tr('Versuche','Attempts')}</th><th>${t('colTime')}</th></tr></thead><tbody></tbody></table></div>`:''}
+      ${solved.board?'<div class="guess-ranking"></div>':''}
+      <a class="result-wiki" target="_blank" rel="noopener">Wikipedia ↗</a>
+      ${button('resume',t('keepExploring'),'resume')}
+      <nav class="directory pause-nav">
+        ${session.mode==='solo'?'<button type="button" data-action="again"><span>'+tr('Neues Rätsel','New puzzle')+'</span><i>→</i></button>':''}
+        <button type="button" data-action="home"><span>${t('mainMenu')}</span><i>→</i></button>
+      </nav>`);
+    body.querySelector('.pause-title').textContent=solved.answer;
+    body.querySelector('a').href='https://'+session.lang+'.wikipedia.org/wiki/'+encodeURIComponent(solved.answer);
+    if(solved.board)showBoard(body.querySelector('.guess-ranking'),solved.board);
+    if(friends){updateGroupBoard();poll();}
+  }
   function action(){
     if(!active||state.busy||!dialog.classList.contains('hidden')||!$('detail').classList.contains('hidden')||!$('bigmap').classList.contains('hidden'))return;
+    if(solved){
+      state.keys={};state.skipPause=true;document.exitPointerLock?.();updateLockUi();
+      showResult();return;
+    }
     if(state.article.title!=='?'){
       state.history=[];state.paused=false;state.skipPause=true;updateLockUi();travel('?',{push:false});return;
     }
@@ -181,7 +219,7 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     });
     input.addEventListener('input',()=>{card.replaceChildren()});
   }
-  $('guess-action').onclick=$('guess-pause').onclick=action;
+
   function canGiveUp(){
     return active && session?.mode==='solo' && (stage==='playing'||stage==='answer');
   }
@@ -212,10 +250,21 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     if(pending)return;
     if(['solo','daily','friends'].includes(key)){mode=key;setup();return}
     if(key==='close'){reset();setup();return}
-    if(key==='resume'){closePanel();stage='playing';resume();return}
+    if(key==='resume'){
+      closePanel();stage='playing';
+      if(solved){
+        arrived();
+        if(!exploring){
+          exploring=true;state.history=[];
+          travel(solved.answer,{push:false});
+        }
+      }
+      state.skipPause=false;
+      resume();return;
+    }
     if((key==='quit'&&canGiveUp())||key==='retry')return giveUp();
     if(key==='home'||(key==='quit'&&['revealed','revealError'].includes(stage))){showStart();game.showView('home');return}
-    if(key==='again'&&stage==='revealed'){showStart();mode='solo';setup();return handle('new')}
+    if(key==='again'&&(stage==='revealed'||solved)){showStart();mode='solo';setup();return handle('new')}
     if(key==='quit'||key==='again'){showStart();setup();return}
     const input=body.querySelector('input');
     if((key==='guess'||key==='join')&&(!input.reportValidity()||!input.value.trim()))return;
@@ -237,15 +286,8 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
       else if(key==='guess'){
         const data=await api('guess',{value:input.value});
         if(!data.correct){status.textContent=tr('Noch nicht richtig. Versuch es erneut!','Not quite. Try again!');input.select();return}
-        panel('won',`<p>${tr('Richtig!','Correct!')}</p><h2></h2><p>${(data.ms/1000).toFixed(1)} s · ${tr('Versuche','Attempts')}: ${data.tries}</p>
-          <a target="_blank" rel="noopener">Wikipedia ↗</a>
-          ${data.board?'<div class="guess-ranking"></div>':''}
-          ${session.mode==='friends'?'<ul id="guess-list"></ul>':''}
-          ${session.mode==='solo'?button('again',tr('Neues Rätsel','New puzzle'),'resume'):''}${button('quit',tr('Hauptmenü','Main menu'),'link-btn')}`);
-        if(data.board)showBoard(body.querySelector('.guess-ranking'),data.board);
-        body.querySelector('h2').textContent=data.answer;
-        body.querySelector('a').href='https://'+session.lang+'.wikipedia.org/wiki/'+encodeURIComponent(data.answer);
-        if(session.mode==='friends')poll();
+        solved=data;
+        showResult();
       }
     }catch(e){status.textContent=e.message||error()}
     finally{pending=false}
@@ -254,6 +296,11 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
     area.addEventListener('click',e=>{const btn=e.target.closest('button[data-action]');if(btn)handle(btn.dataset.action)});
     area.addEventListener('submit',e=>{e.preventDefault();handle(e.target.dataset.action)});
   }
-  dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();handle(stage==='answer'?'resume':'quit')}});
-  return {get active(){return active},page,reset,arrived,action,canGiveUp,giveUp,get modal(){return !dialog.classList.contains('hidden')}};
+  dialog.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();handle(stage==='answer'||stage==='won'?'resume':'quit')}});
+  function openInvite(code){
+    mode='friends';
+    setup();
+    showInvite($('gw-code-input'),code);
+  }
+  return {openInvite,get active(){return active},get exploring(){return exploring},page,reset,arrived,action,canGiveUp,giveUp,get modal(){return !dialog.classList.contains('hidden')}};
 }
