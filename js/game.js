@@ -541,6 +541,7 @@ export function createGame({ achievements, mp, account, getLang, enter, showStar
     $('res-board-wrap').classList.add('hidden');
     $('res-path').innerHTML = r.path.map((p) => `<li${p.back ? ' class="back"' : ''}>${esc(p.title)}${p.back ? ` (${esc(t('backMark'))})` : ''}</li>`).join('');
     $('result').classList.remove('hidden');
+    $('result').querySelector('.result-panel').scrollTop=0;
 
     if (r.mode === 'duo') {
       mp.sendRaw({ t: 'r-msg', k: 'done', d: { ms: Math.round(ms), portals } });

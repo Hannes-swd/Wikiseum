@@ -177,7 +177,7 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
   }
   function showResult(){
     const friends=session.mode==='friends';
-    panel('won',`<div class="pause-kicker">${tr('Richtig!','Correct!')}</div>
+    panel('won',`<h2 class="finish-heading">${t('puzzleSolved')}</h2>
       <div class="pause-title"></div>
       <div class="res-stats">
         <div><span>${fmtTime(solved.ms)}</span><small>${t('time')}</small></div>
@@ -187,11 +187,12 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
         <div class="group-ranking"><table class="board"><thead><tr><th>#</th><th>${t('name')}</th><th>${tr('Versuche','Attempts')}</th><th>${t('colTime')}</th></tr></thead><tbody></tbody></table></div>`:''}
       ${solved.board?'<div class="guess-ranking"></div>':''}
       <a class="result-wiki" target="_blank" rel="noopener">Wikipedia ↗</a>
-      ${button('resume',t('keepExploring'),'resume')}
-      <nav class="directory pause-nav">
-        ${session.mode==='solo'?'<button type="button" data-action="again"><span>'+tr('Neues Rätsel','New puzzle')+'</span><i>→</i></button>':''}
-        <button type="button" data-action="home"><span>${t('mainMenu')}</span><i>→</i></button>
+      ${session.mode==='solo'?button('again',tr('Neues Rätsel','New puzzle'),'result-again'):''}
+      <nav class="finish-actions">
+        ${button('resume',t('keepExploring'),'resume')}
+        ${button('home',t('mainMenu'),'finish-home')}
       </nav>`);
+    body.scrollTop=0;
     body.querySelector('.pause-title').textContent=solved.answer;
     body.querySelector('a').href='https://'+session.lang+'.wikipedia.org/wiki/'+encodeURIComponent(solved.answer);
     if(solved.board)showBoard(body.querySelector('.guess-ranking'),solved.board);
@@ -237,13 +238,13 @@ export function createGuess({state,mp,game,travel,showStart,resume,updateLockUi,
         <h2 class="mode-title"></h2>
         <a target="_blank" rel="noopener">Wikipedia ↗</a>
         ${button('again',tr('Neues Rätsel','New puzzle'),'resume')}
-        ${button('home',tr('Hauptmenü','Main menu'),'link-btn')}`);
+        ${button('home',t('mainMenu'),'finish-home')}`);
       body.querySelector('h2').textContent=data.answer;
       body.querySelector('a').href='https://'+round.lang+'.wikipedia.org/wiki/'+encodeURIComponent(data.answer);
     }catch{
       if(session===round)panel('revealError',`<p>${tr('Die Lösung konnte nicht geladen werden.','Could not load the answer.')}</p>
         ${button('retry',tr('Erneut versuchen','Retry'),'resume')}
-        ${button('home',tr('Hauptmenü','Main menu'),'link-btn')}`);
+        ${button('home',t('mainMenu'),'finish-home')}`);
     }finally{pending=false}
   }
   async function handle(key){

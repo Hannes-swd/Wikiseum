@@ -287,7 +287,8 @@
   <!-- Ergebnis eines Laufs -->
   <section id="result" class="hidden">
     <aside class="start-panel result-panel">
-      <div id="res-kicker" class="pause-kicker">Im Ziel</div>
+      <div id="res-kicker" class="pause-kicker">Wettlauf</div>
+      <h2 class="finish-heading" data-i18n="raceFinished">Ziel erreicht!</h2>
       <div id="res-title" class="pause-title"></div>
       <div class="res-stats">
         <div><span id="res-time"></span><small data-i18n="time">Zeit</small></div>
@@ -304,8 +305,10 @@
         <div class="dir-head board-head" data-i18n="watchTitle">Den anderen zuschauen</div>
         <nav class="directory" id="res-watch-list"></nav>
       </div>
-      <button type="button" id="res-stay" class="resume" data-i18n="keepExploring">Weiter erkunden</button>
-      <nav class="directory pause-nav"><button type="button" id="res-menu"><span data-i18n="mainMenu">Hauptmenü</span><i>→</i></button></nav>
+      <nav class="finish-actions">
+        <button type="button" id="res-stay" class="resume" data-i18n="keepExploring">Weiter erkunden</button>
+        <button type="button" id="res-menu" class="finish-home" data-i18n="mainMenu">Hauptmenü</button>
+      </nav>
     </aside>
   </section>
 

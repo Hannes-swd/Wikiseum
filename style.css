@@ -658,3 +658,24 @@ li.page-row.active small, li.page-row:hover small { color: #b9b8b4; }
 #view-race:has(.invited) .route-fields,
 :is(#race-duo,#guess-menu):has(.invited) > :is(.or,.resume,.acc-note:not(.gw-error),.mode-sub:not(.invite-note)) { display:none; }
 .invite-note { margin:16px 0 12px; }
+
+/* Gemeinsamer Abschluss beider Spielmodi */
+#guess-content h2.finish-heading, .result-panel .finish-heading {
+  margin: 6px 0 0; color:#394bca; font-size:clamp(32px,8.5vw,44px);
+  font-weight:800; letter-spacing:-.045em; line-height:1.08; text-wrap:balance;
+}
+.finish-heading + .pause-title { font-size:clamp(24px,6.6vw,32px); line-height:1.12; }
+.finish-actions {
+  position:sticky; bottom:0; z-index:2; flex:none; display:grid; gap:10px;
+  margin-top:auto; padding:18px 0 4px; background:#f1f0ee;
+}
+.finish-actions .resume, .finish-home, .result-again {
+  width:100%; min-height:52px; padding:12px; font:700 18px/1.2 var(--font); cursor:pointer;
+}
+.finish-home, .result-again { flex:none; margin-top:14px; border:2px solid #111; background:#fff; color:#111; }
+.finish-actions button { margin:0; }
+.finish-home:hover,.result-again:hover { background:#e6e5e1; }
+@media(max-height:500px){
+  .finish-actions { position:static; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .finish-actions button { font-size:16px; }
+}
